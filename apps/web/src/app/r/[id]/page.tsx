@@ -19,7 +19,7 @@ import { DropLogo } from '@/components/DropLogo';
 import { Modal, StatusScreen, useToasts } from '@/components/ui';
 import { FileList } from '@/components/room/FileList';
 import { MessageList } from '@/components/room/MessageList';
-import { PeopleDrawer } from '@/components/room/PeopleDrawer';
+import { PeopleDrawer, PeopleList } from '@/components/room/PeopleDrawer';
 import { RoomSettingsModal } from '@/components/room/RoomSettingsModal';
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(m => m.QRCodeModal), { ssr: false });
@@ -33,6 +33,12 @@ function readAdminToken(id: string, raw: string) {
     if (v) return v;
   }
   return undefined;
+}
+
+function formatRemainingShort(ms: number) {
+  if (ms <= 0) return 'Closing…';
+  const m = Math.ceil(ms / 60_000);
+  return m < 60 ? `${m}m left` : `${Math.floor(m / 60)}h ${m % 60}m left`;
 }
 
 function formatRemaining(ms: number) {
@@ -86,6 +92,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [showEnd, setShowEnd] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [sideTab, setSideTab] = useState<'files' | 'people'>('files');
   const [uploads, setUploads] = useState<UploadSummary | null>(null);
   const [joinFormFallback, setJoinFormFallback] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatReference | null>(null);
@@ -193,8 +200,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   const jumpTo = useCallback((type: 'message' | 'file', id: string) => {
     // A file appears in the chat timeline too; use that copy when chat is showing.
-    const inChat = type === 'file' && chatVisible && !isWide ? document.getElementById(`chat-file-${id}`) : null;
-    if (type === 'file' && !inChat) setView('files');
+    const inChat = type === 'file' && chatVisible ? document.getElementById(`chat-file-${id}`) : null;
+    if (type === 'file' && !inChat) { setView('files'); setSideTab('files'); }
     requestAnimationFrame(() => {
       const el = inChat || document.getElementById(`item-${id}`);
       if (!el) { pushToast(type === 'file' ? 'That file is no longer in the room.' : 'That message was deleted.'); return; }
@@ -350,42 +357,165 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const reconnecting = status !== 'connected';
   const pendingReq = isAdmin ? joinRequests[0] : undefined;
 
-  const filesPane = (
-    <section aria-label="Files" className={`min-h-0 flex-col ${isWide || view === 'files' ? 'flex' : 'hidden'} lg:flex`}>
-      <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-4">
-        <FileUpload
-          roomId={normalizedId}
-          sessionId={sessionId!}
-          onUploadComplete={() => {}}
-          externalFiles={droppedFiles}
-          onClearExternalFiles={() => setDroppedFiles(null)}
-          existingTotalBytes={totalBytes}
-          storageDisabled={storageDisabled}
-          onProgress={setUploads}
-        />
-        {files.length > 0 && (
-          <div className="flex items-baseline justify-between px-1">
-            <h2 className="text-[13px] font-semibold">Shared files <span className="text-[var(--muted)] font-normal">· {files.length}</span></h2>
-            <span className="mono text-[12px] text-[var(--muted)]">{formatBytes(totalBytes, 1)} of 2.5 GB</span>
-          </div>
-        )}
-        <FileList
-          files={files}
-          sessionId={sessionId}
-          isAdmin={isAdmin}
-          highlightedId={highlightedId}
-          downloadingId={downloadingId}
-          onDownload={handleDownload}
-          onDelete={deleteFile}
-          onMention={handleMention}
-          onReact={reactFile}
-        />
+  const memberCount = participants.length;
+  const timeLeft = (
+    <span className={remaining < 10 * 60_000 ? 'text-[var(--warning)]' : ''} title={`Room and files are deleted at ${new Date(expiresAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`}>
+      <span className="sm:hidden">{formatRemainingShort(remaining)}</span>
+      <span className="max-sm:hidden">{formatRemaining(remaining)}</span>
+    </span>
+  );
+  const openPeople = () => (isWide ? setSideTab('people') : setShowPeople(true));
+
+  // The Files section stays mounted (only hidden) so running uploads keep their progress.
+  const filesSection = (
+    <div className="space-y-4">
+      <FileUpload
+        roomId={normalizedId}
+        sessionId={sessionId!}
+        onUploadComplete={() => {}}
+        externalFiles={droppedFiles}
+        onClearExternalFiles={() => setDroppedFiles(null)}
+        existingTotalBytes={totalBytes}
+        storageDisabled={storageDisabled}
+        onProgress={setUploads}
+      />
+      {files.length > 0 && (
+        <div className="flex items-baseline justify-between px-1">
+          <h2 className="text-[13px] font-semibold">Shared files <span className="text-[var(--muted)] font-normal">· {files.length}</span></h2>
+          <span className="mono text-[12px] text-[var(--muted)]">{formatBytes(totalBytes, 1)} of 2.5 GB</span>
+        </div>
+      )}
+      <FileList
+        files={files}
+        sessionId={sessionId}
+        isAdmin={isAdmin}
+        highlightedId={highlightedId}
+        downloadingId={downloadingId}
+        onDownload={handleDownload}
+        onDelete={deleteFile}
+        onMention={handleMention}
+        onReact={reactFile}
+        compact={isWide}
+      />
+    </div>
+  );
+
+  const roomBadges = (
+    <>
+      {isAdmin && <span className="badge">Host</span>}
+      {room.autoJoin && (
+        <span className="badge bg-[var(--success-soft)] text-[var(--success)]" title="Anyone with the link joins instantly">
+          <DoorOpen size={12} className="mr-1" /> Open
+        </span>
+      )}
+    </>
+  );
+
+  const sidebar = (
+    <aside className="sidebar w-[340px] shrink-0 flex flex-col min-h-0" aria-label="Room">
+      <div className="h-14 shrink-0 flex items-center justify-between px-3 border-b border-[var(--line)]">
+        <a href="/" className="flex items-center gap-2 px-1.5 h-9 rounded-lg hover:bg-[var(--hover)] transition-colors" aria-label="DropXYZ home" title="DropXYZ home">
+          <DropLogo size={22} /><span className="font-semibold tracking-tight">DropXYZ</span>
+        </a>
+        <ThemeToggle />
       </div>
-    </section>
+
+      <div className="px-3 pt-3">
+        <button type="button" onClick={() => setShowInvite(true)} className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-[var(--surface)] text-left transition-colors" title="Show invite">
+          <span className="room-tile">{normalizedId.slice(0, 2)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 font-semibold">Room <span className="mono uppercase tracking-[0.12em]">{normalizedId}</span></span>
+            <span className="block text-[12.5px] text-[var(--muted)]">{memberCount} {memberCount === 1 ? 'member' : 'members'} · {onlineCount} online</span>
+          </span>
+        </button>
+        <div className="flex flex-wrap gap-1.5 px-2 pt-1.5">{roomBadges}</div>
+      </div>
+
+      <div className="px-3 pt-3">
+        <div className="seg" role="tablist" aria-label="Sidebar">
+          <button type="button" role="tab" aria-selected={sideTab === 'files'} className="seg-btn" onClick={() => setSideTab('files')}>
+            <FolderOpen size={15} /> Files <span className="seg-count">{files.length}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={sideTab === 'people'} className="seg-btn relative" onClick={() => setSideTab('people')}>
+            <Users size={15} /> People <span className={`seg-count ${isAdmin && joinRequests.length ? 'is-unread' : ''}`}>{isAdmin && joinRequests.length ? joinRequests.length : onlineCount}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-3">
+        <div hidden={sideTab !== 'files'}>{filesSection}</div>
+        <section hidden={sideTab !== 'people'} aria-labelledby="people-title">
+          <h2 id="people-title" className="sr-only">People</h2>
+          <PeopleList participants={participants} joinRequests={joinRequests} isAdmin={isAdmin} sessionId={sessionId}
+            onApprove={approveJoin} onReject={rejectJoin} onRemove={removeParticipant} />
+          <button type="button" onClick={() => setShowInvite(true)} className="btn btn-secondary btn-block mt-4"><UserPlus size={16} /> Invite people</button>
+        </section>
+      </div>
+    </aside>
+  );
+
+  const conversationHeader = (
+    <header className="shrink-0 border-b border-[var(--line)] bg-[var(--panel)] pt-[env(safe-area-inset-top)]">
+      <div className="h-14 flex items-center gap-2 px-2 sm:px-4">
+        {!isWide && (
+          <a href="/" className="icon-btn shrink-0" aria-label="DropXYZ home" title="DropXYZ home"><DropLogo size={20} /></a>
+        )}
+        <button type="button" onClick={() => setShowInvite(true)} className="flex items-center gap-2.5 min-w-0 rounded-xl px-1.5 py-1 hover:bg-[var(--surface)] transition-colors text-left" title="Show invite">
+          <span className="room-tile sm">{normalizedId.slice(0, 2)}</span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 font-semibold leading-tight text-[15px]">
+              <span className="truncate">Room <span className="mono uppercase tracking-[0.12em]">{normalizedId}</span></span>
+              {!isWide && <span className="max-sm:hidden flex gap-1">{roomBadges}</span>}
+            </span>
+            <span className="block text-[12px] text-[var(--muted)] leading-tight truncate">
+              {room.autoJoin && !isWide && <span className="sm:hidden text-[var(--success)]">Open · </span>}{onlineCount} online · {timeLeft}
+            </span>
+          </span>
+        </button>
+
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1 shrink-0">
+          {!isWide && <span className="max-[420px]:hidden"><ThemeToggle /></span>}
+          {isAdmin && (
+            <button type="button" onClick={() => setShowSettings(true)} className="icon-btn" aria-label="Room settings" title="Room settings">
+              <Settings2 size={17} />
+            </button>
+          )}
+          <button type="button" onClick={() => setShowInvite(true)} className="icon-btn" aria-label="Invite people" title="Invite people">
+            <UserPlus size={17} />
+          </button>
+          <button type="button" onClick={openPeople} className="icon-btn relative" aria-label={`People: ${onlineCount} online${isAdmin && joinRequests.length ? `, ${joinRequests.length} waiting` : ''}`} title="People">
+            <Users size={17} />
+            {isAdmin && joinRequests.length > 0 && <span className="count-dot">{joinRequests.length}</span>}
+          </button>
+          {isAdmin ? (
+            <button type="button" onClick={() => setShowEnd(true)} className="btn btn-danger-ghost btn-sm max-sm:w-9 max-sm:px-0" aria-label="End room" title="End room for everyone">
+              <LogOut size={16} /><span className="max-sm:hidden">End</span>
+            </button>
+          ) : (
+            <button type="button" onClick={() => router.push('/')} className="btn btn-ghost btn-sm max-sm:w-9 max-sm:px-0" aria-label="Leave room" title="Leave room">
+              <LogOut size={16} /><span className="max-sm:hidden">Leave</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!isWide && (
+        <div className="px-3 pb-2.5">
+          <div className="seg" role="tablist" aria-label="Room sections">
+            <button type="button" role="tab" aria-selected={view === 'files'} className="seg-btn" onClick={() => setView('files')}>
+              <FolderOpen size={16} /> Files <span className="seg-count">{files.length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={view === 'chat'} className="seg-btn" onClick={() => setView('chat')}>
+              <MessageSquare size={16} /> Chat <span className={`seg-count ${unread ? 'is-unread' : ''}`}>{unread || messages.length}</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </header>
   );
 
   const chatPane = (
-    <section aria-label="Chat" className={`min-h-0 flex-col bg-[var(--bg)] lg:border-l lg:border-[var(--line)] ${isWide || view === 'chat' ? 'flex' : 'hidden'} lg:flex`}>
+    <section aria-label="Chat" className={`flex-1 min-h-0 flex-col ${chatVisible ? 'flex' : 'hidden'}`}>
       <MessageList
         messages={messages}
         files={files}
@@ -409,13 +539,13 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           {uploads.active > 0 ? (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2"><span className="spinner w-3 h-3" /> Uploading {uploads.total - uploads.active + 1 > uploads.total ? uploads.total : uploads.total - uploads.active + 1} of {uploads.total}</span>
+                <span className="flex items-center gap-2"><span className="spinner w-3 h-3" /> Uploading {Math.min(uploads.total, uploads.total - uploads.active + 1)} of {uploads.total}</span>
                 <span className="mono text-[var(--muted)]">{uploads.percent}%</span>
               </div>
               <div className="progress mt-1.5"><span style={{ width: `${uploads.percent}%` }} /></div>
             </>
           ) : (
-            <button type="button" className="text-[var(--danger)] hover:underline" onClick={() => setView('files')}>
+            <button type="button" className="text-[var(--danger)] hover:underline" onClick={() => { setView('files'); setSideTab('files'); }}>
               {uploads.failed === 1 ? '1 upload failed' : `${uploads.failed} uploads failed`} — open Files to retry
             </button>
           )}
@@ -431,69 +561,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden">
-      {/* Header */}
-      <header className="shrink-0 border-b border-[var(--line)] bg-[var(--panel)] pt-[env(safe-area-inset-top)]">
-        <div className="h-14 flex items-center gap-2 px-2 sm:px-4">
-          <a href="/" className="flex items-center gap-2 px-1.5 h-9 rounded-lg hover:bg-[var(--hover)] transition-colors shrink-0" aria-label="DropXYZ home" title="DropXYZ home">
-            <DropLogo size={22} />
-            <span className="font-semibold tracking-tight max-md:hidden">DropXYZ</span>
-          </a>
-          <span className="text-[var(--line-strong)] max-sm:hidden" aria-hidden>/</span>
-          <button type="button" onClick={() => setShowInvite(true)} className="chip mono font-semibold tracking-[0.18em] uppercase shrink-0" title="Room code — show invite">
-            {normalizedId}
-          </button>
-          {isAdmin && <span className="badge max-[380px]:hidden">Host</span>}
-          {room.autoJoin && (
-            <span className="badge max-sm:hidden bg-[var(--success-soft)] text-[var(--success)]" title="Anyone with the link joins instantly">
-              <DoorOpen size={12} className="mr-1" /> Open
-            </span>
-          )}
-          <span className={`ml-1 items-center gap-1.5 text-[12.5px] max-md:hidden flex ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title={`Room and files are deleted at ${new Date(expiresAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`}>
-            <Clock size={14} /> {formatRemaining(remaining)}
-          </span>
-
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            {isAdmin && (
-              <button type="button" onClick={() => setShowSettings(true)} className="icon-btn" aria-label="Room settings" title="Room settings">
-                <Settings2 size={17} />
-              </button>
-            )}
-            <button type="button" onClick={() => setShowInvite(true)} className="btn btn-secondary btn-sm max-sm:w-9 max-sm:px-0" aria-label="Invite people" title="Invite people">
-              <UserPlus size={16} /><span className="max-sm:hidden">Invite</span>
-            </button>
-            <button type="button" onClick={() => setShowPeople(true)} className="btn btn-ghost btn-sm relative px-2.5" aria-label={`People: ${onlineCount} online${isAdmin && joinRequests.length ? `, ${joinRequests.length} waiting` : ''}`} title="People">
-              <Users size={17} /><span className="mono text-[13px] text-[var(--fg)]">{onlineCount}</span>
-              {isAdmin && joinRequests.length > 0 && <span className="count-dot">{joinRequests.length}</span>}
-            </button>
-            {isAdmin ? (
-              <button type="button" onClick={() => setShowEnd(true)} className="btn btn-danger-ghost btn-sm max-sm:w-9 max-sm:px-0" aria-label="End room" title="End room for everyone">
-                <LogOut size={16} /><span className="max-sm:hidden">End</span>
-              </button>
-            ) : (
-              <button type="button" onClick={() => router.push('/')} className="btn btn-ghost btn-sm max-sm:w-9 max-sm:px-0" aria-label="Leave room" title="Leave room">
-                <LogOut size={16} /><span className="max-sm:hidden">Leave</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile tabs */}
-        {!isWide && (
-          <div className="px-3 pb-2.5 lg:hidden">
-            <div className="seg" role="tablist" aria-label="Room sections">
-              <button type="button" role="tab" aria-selected={view === 'files'} className="seg-btn" onClick={() => setView('files')}>
-                <FolderOpen size={16} /> Files <span className="seg-count">{files.length}</span>
-              </button>
-              <button type="button" role="tab" aria-selected={view === 'chat'} className="seg-btn" onClick={() => setView('chat')}>
-                <MessageSquare size={16} /> Chat <span className={`seg-count ${unread ? 'is-unread' : ''}`}>{unread || messages.length}</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Banners */}
       {reconnecting && (
         <div role="status" className="shrink-0 flex items-center justify-center gap-2 px-4 py-1.5 text-[13px] bg-[var(--warning-soft)] text-[var(--warning)]">
           <WifiOff size={14} /> Connection lost — reconnecting…
@@ -505,10 +572,17 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         </div>
       )}
 
-      {/* Body */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] max-w-[1440px] w-full mx-auto">
-        {filesPane}
-        {chatPane}
+      <div className="flex-1 min-h-0 flex">
+        {isWide && sidebar}
+        <main className="flex-1 min-w-0 flex flex-col">
+          {conversationHeader}
+          {!isWide && (
+            <section aria-label="Files" className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4" hidden={view !== 'files'}>
+              {filesSection}
+            </section>
+          )}
+          {chatPane}
+        </main>
       </div>
 
       {/* Join request card (host) */}
@@ -530,7 +604,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       )}
 
       <PeopleDrawer
-        open={showPeople}
+        open={showPeople && !isWide}
         onClose={closePeople}
         participants={participants}
         joinRequests={joinRequests}

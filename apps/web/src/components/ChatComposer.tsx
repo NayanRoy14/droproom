@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
-import { FileText, Paperclip, Reply, Send, Smile, X } from 'lucide-react';
+import { FileText, Plus, Reply, Send, Smile, X } from 'lucide-react';
 import { CHAT_MESSAGE_LIMIT, type ChatReference } from '@droproom/shared';
 
 const EMOJI_CATEGORIES = [
@@ -150,6 +150,21 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
       )}
 
       <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
+        {onAttach && (
+          <>
+            <input ref={attachInput} type="file" multiple className="hidden" onChange={e => {
+              const picked = Array.from(e.target.files || []);
+              e.target.value = '';
+              if (picked.length) onAttach(picked);
+            }} />
+            <button type="button" className="icon-btn round shrink-0" onClick={() => attachInput.current?.click()} disabled={attachDisabled}
+              aria-label="Attach files" title={attachDisabled ? 'Uploads are paused' : 'Attach files'}>
+              <Plus size={20} />
+            </button>
+          </>
+        )}
+
+        <div className="composer-pill">
         <div ref={pickerContainer} className="relative">
           <button
             type="button"
@@ -181,20 +196,6 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
           )}
         </div>
 
-        {onAttach && (
-          <>
-            <input ref={attachInput} type="file" multiple className="hidden" onChange={e => {
-              const picked = Array.from(e.target.files || []);
-              e.target.value = '';
-              if (picked.length) onAttach(picked);
-            }} />
-            <button type="button" className="icon-btn -ml-1" onClick={() => attachInput.current?.click()} disabled={attachDisabled}
-              aria-label="Attach files" title={attachDisabled ? 'Uploads are paused' : 'Attach files'}>
-              <Paperclip size={18} />
-            </button>
-          </>
-        )}
-
         <textarea
           ref={chatInputRef}
           name="message"
@@ -213,6 +214,7 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
           }}
           placeholder={replyingTo ? 'Write a reply…' : 'Message the room…'}
         />
+        </div>
 
         <button className="send-btn" type="submit" disabled={!canSend} aria-label="Send message" title="Send">
           <Send size={17} />
