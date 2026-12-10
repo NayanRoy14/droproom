@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
-import { FileText, Plus, Reply, Send, Smile, X } from 'lucide-react';
+import { FileText, Paperclip, Reply, Send, Smile, X } from 'lucide-react';
 import { CHAT_MESSAGE_LIMIT, type ChatReference } from '@droproom/shared';
 
 const EMOJI_CATEGORIES = [
@@ -137,45 +137,28 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
   const category = EMOJI_CATEGORIES.find(c => c.id === activeEmojiCategory)!;
 
   return (
-    <div className="px-3 sm:px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-      {replyingTo && (
-        <div className="mb-2 flex items-center gap-2.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-[var(--surface)] border-l-[3px] border-[var(--accent)] animate-rise">
-          {replyingTo.type === 'file' ? <FileText size={15} className="text-[var(--accent)] shrink-0" /> : <Reply size={15} className="text-[var(--accent)] shrink-0" />}
-          <div className="min-w-0 flex-1 text-[13px] leading-tight">
-            <p className="font-semibold truncate">{replyingTo.type === 'file' ? replyingTo.name : `Replying to ${replyingTo.name}`}</p>
-            <p className="text-[var(--muted)] truncate">{replyingTo.preview}</p>
-          </div>
-          <button type="button" onClick={onCancelReply} className="icon-btn icon-btn-sm" aria-label="Cancel reply" title="Cancel reply"><X size={15} /></button>
-        </div>
-      )}
-
-      <form className="composer" onSubmit={e => { e.preventDefault(); submit(); }}>
-        {onAttach && (
-          <>
-            <input ref={attachInput} type="file" multiple className="hidden" onChange={e => {
-              const picked = Array.from(e.target.files || []);
-              e.target.value = '';
-              if (picked.length) onAttach(picked);
-            }} />
-            <button type="button" className="icon-btn round shrink-0" onClick={() => attachInput.current?.click()} disabled={attachDisabled}
-              aria-label="Attach files" title={attachDisabled ? 'Uploads are paused' : 'Attach files'}>
-              <Plus size={20} />
-            </button>
-          </>
-        )}
-
-        <div className="composer-pill">
-        <div ref={pickerContainer} className="relative">
-          <button
-            type="button"
-            onClick={() => setShowEmojiPicker(v => !v)}
-            className={`icon-btn ${showEmojiPicker ? 'is-active' : ''}`}
-            aria-label="Insert emoji" aria-expanded={showEmojiPicker} title="Emoji"
-          >
-            <Smile size={19} />
-          </button>
+    <div className="px-2 sm:px-4 pt-1.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+      <div className="chat-column">
+        <form className="tg-composer" onSubmit={e => { e.preventDefault(); submit(); }}>
+          <div className="tg-input">
+            {replyingTo && (
+              <div className="flex items-center gap-3 pl-3 pr-1 pt-2 animate-rise">
+                {replyingTo.type === 'file' ? <FileText size={20} className="text-[var(--accent)] shrink-0" /> : <Reply size={20} className="text-[var(--accent)] shrink-0" />}
+                <div className="min-w-0 flex-1 border-l-2 border-[var(--accent)] pl-2.5 text-[14px] leading-tight">
+                  <p className="font-semibold text-[var(--accent)] truncate">{replyingTo.type === 'file' ? replyingTo.name : `Reply to ${replyingTo.name}`}</p>
+                  <p className="text-[var(--muted)] truncate">{replyingTo.preview}</p>
+                </div>
+                <button type="button" onClick={onCancelReply} className="icon-btn icon-btn-sm" aria-label="Cancel reply" title="Cancel reply"><X size={18} /></button>
+              </div>
+            )}
+            <div className="tg-input-row">
+              <div ref={pickerContainer} className="relative">
+                <button type="button" onClick={() => setShowEmojiPicker(v => !v)} className={`icon-btn ${showEmojiPicker ? 'is-active' : ''}`}
+                  aria-label="Insert emoji" aria-expanded={showEmojiPicker} title="Emoji">
+                  <Smile size={23} />
+                </button>
           {showEmojiPicker && (
-            <div className="popover bottom-full left-0 mb-2 w-[304px] max-w-[calc(100vw-2rem)] overflow-hidden" role="dialog" aria-label="Emoji picker">
+            <div className="popover bottom-full left-0 mb-3 w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden" role="dialog" aria-label="Emoji picker">
               <div className="flex gap-1 p-1.5 border-b border-[var(--line)]">
                 {EMOJI_CATEGORIES.map(cat => (
                   <button key={cat.id} type="button" onClick={() => setActiveEmojiCategory(cat.id)} title={cat.name} aria-label={cat.name}
@@ -194,36 +177,52 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
               </div>
             </div>
           )}
-        </div>
+              </div>
 
-        <textarea
-          ref={chatInputRef}
-          name="message"
-          aria-label="Message"
-          aria-describedby="composer-help"
-          aria-invalid={overLimit}
-          dir="auto"
-          rows={Math.min(6, text.split('\n', 7).length)}
-          value={text}
-          onChange={e => updateDraft(e.target.value)}
-          onKeyDown={e => {
-            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (window.matchMedia('(pointer: coarse)').matches && !e.ctrlKey && !e.metaKey) return;
-            e.preventDefault();
-            if (!e.repeat) submit();
-          }}
-          placeholder={replyingTo ? 'Write a reply…' : 'Message the room…'}
-        />
-        </div>
+              <textarea
+                ref={chatInputRef}
+                name="message"
+                aria-label="Message"
+                aria-describedby="composer-help"
+                aria-invalid={overLimit}
+                dir="auto"
+                rows={Math.min(7, text.split(/\n/, 8).length)}
+                value={text}
+                onChange={e => updateDraft(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                  if (window.matchMedia('(pointer: coarse)').matches && !e.ctrlKey && !e.metaKey) return;
+                  e.preventDefault();
+                  if (!e.repeat) submit();
+                }}
+                placeholder="Message"
+              />
 
-        <button className="send-btn" type="submit" disabled={!canSend} aria-label="Send message" title="Send">
-          <Send size={17} />
-        </button>
-      </form>
+              {onAttach && (
+                <>
+                  <input ref={attachInput} type="file" multiple className="hidden" onChange={e => {
+                    const picked = Array.from(e.target.files || []);
+                    e.target.value = '';
+                    if (picked.length) onAttach(picked);
+                  }} />
+                  <button type="button" className="icon-btn" onClick={() => attachInput.current?.click()} disabled={attachDisabled}
+                    aria-label="Attach files" title={attachDisabled ? 'Uploads are paused' : 'Attach files'}>
+                    <Paperclip size={22} className="-rotate-45" />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
 
-      <p id="composer-help" className={`mt-1.5 px-1 text-[11.5px] ${overLimit || sendError ? 'text-[var(--danger)]' : 'text-[var(--faint)]'} ${!overLimit && !sendError && !nearLimit ? 'max-sm:sr-only' : ''}`}>
-        {sendError || (overLimit ? `Too long — ${text.length}/${CHAT_MESSAGE_LIMIT} characters` : nearLimit ? `${text.length}/${CHAT_MESSAGE_LIMIT}` : 'Enter to send · Shift + Enter for a new line')}
-      </p>
+          <button className="send-round" type="submit" disabled={!canSend} aria-label="Send message" title="Send">
+            <Send size={21} className="translate-x-[1px]" />
+          </button>
+        </form>
+
+        <p id="composer-help" className={`px-2 pt-1 text-[11.5px] ${overLimit || sendError ? 'text-[var(--danger)]' : 'sr-only'}`}>
+          {sendError || (overLimit ? `Too long — ${text.length}/${CHAT_MESSAGE_LIMIT} characters` : nearLimit ? `${text.length}/${CHAT_MESSAGE_LIMIT}` : 'Enter to send, Shift + Enter for a new line')}
+        </p>
+      </div>
     </div>
   );
 }
