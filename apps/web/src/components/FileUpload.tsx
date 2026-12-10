@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { Upload, X, Check, AlertCircle, FolderUp, Files, File as FileIcon } from 'lucide-react';
+import { Upload, X, Check, AlertCircle } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import { formatBytes } from '@/lib/utils';
+import { filesFromDataTransfer } from '@/lib/dropFiles';
 
 const MAX_FILE_SIZE = 1024 * 1024 * 1024; // 1 GB
 const MAX_ROOM_STORAGE = 2.5 * 1024 * 1024 * 1024; // 2.5 GB
@@ -28,7 +29,6 @@ interface FileUploadProps {
   onClearExternalFiles?: () => void;
   existingTotalBytes?: number;
   storageDisabled?: boolean;
-  storageWarning?: string | null;
 }
 
 export function FileUpload({ 
@@ -39,7 +39,6 @@ export function FileUpload({
   onClearExternalFiles,
   existingTotalBytes = 0,
   storageDisabled = false,
-  storageWarning = null
 }: FileUploadProps) {
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -256,8 +255,8 @@ export function FileUpload({
       setJustCompletedCount(count);
       const timer = setTimeout(() => {
         setQueue((prev) => prev.filter((item) => item.status !== 'completed'));
-        setJustCompletedCount(null);
-      }, 2500);
+        setTimeout(() => setJustCompletedCount(null), 2500);
+      }, 1200);
       return () => clearTimeout(timer);
     }
   }, [queue, startUpload]);
@@ -294,73 +293,12 @@ export function FileUpload({
     setQueue([]);
   };
 
-  // HTML5 Directory & File Recursive Reader
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = async (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragOver(false);
-
-    const items = Array.from(e.dataTransfer.items || []);
-    const extractedFiles: File[] = [];
-
-    async function traverseEntry(entry: any, path = ''): Promise<void> {
-      if (!entry) return;
-      if (entry.isFile) {
-        await new Promise<void>((resolve) => {
-          entry.file(
-            (file: File) => {
-              const relativeName = path ? `${path}/${file.name}` : file.name;
-              const tagged = new File([file], relativeName, {
-                type: file.type,
-                lastModified: file.lastModified,
-              });
-              extractedFiles.push(tagged);
-              resolve();
-            },
-            () => resolve()
-          );
-        });
-      } else if (entry.isDirectory) {
-        const dirReader = entry.createReader();
-        const readEntries = async (): Promise<any[]> => {
-          return new Promise((resolve) => {
-            const all: any[] = [];
-            function readBatch() {
-              dirReader.readEntries(
-                (batch: any[]) => {
-                  if (batch.length === 0) {
-                    resolve(all);
-                  } else {
-                    all.push(...batch);
-                    readBatch();
-                  }
-                },
-                () => resolve(all)
-              );
-            }
-            readBatch();
-          });
-        };
-
-        const children = await readEntries();
-        const nextPath = path ? `${path}/${entry.name}` : entry.name;
-        for (const child of children) {
-          await traverseEntry(child, nextPath);
-        }
-      }
-    }
-
-    const entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
-    if (entries.length > 0) {
-      for (const entry of entries) {
-        await traverseEntry(entry);
-      }
-    } else if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      extractedFiles.push(...Array.from(e.dataTransfer.files));
-    }
-
-    if (extractedFiles.length > 0) {
-      addFilesToQueue(extractedFiles);
-    }
+    const dropped = await filesFromDataTransfer(e.dataTransfer);
+    if (dropped.length > 0) addFilesToQueue(dropped);
   };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -370,202 +308,89 @@ export function FileUpload({
     }
   };
 
-  const activeOrQueued = queue.filter(
-    (item) => item.status === 'uploading' || item.status === 'queued'
-  );
-  const totalQueueSize = queue.reduce((acc, i) => acc + i.size, 0);
+  const activeOrQueued = queue.filter((item) => item.status === 'uploading' || item.status === 'queued');
   const completedCount = queue.filter((i) => i.status === 'completed').length;
 
   return (
     <div className="space-y-3">
-      {/* Hidden File & Folder Inputs */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={handleFileInput}
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        {...({ webkitdirectory: '', directory: '' } as any)}
-        multiple
-        className="hidden"
-        onChange={handleFileInput}
-      />
+      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInput} />
+      <input ref={folderInputRef} type="file" {...({ webkitdirectory: '', directory: '' } as any)} multiple className="hidden" onChange={handleFileInput} />
 
-      {/* Uploading Queue UI */}
-      {queue.length > 0 && (
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)]/90 p-4 space-y-3 animate-pop-in shadow-xs">
-          <div className="flex items-center justify-between text-xs pb-1 border-b border-[var(--line)]/60">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse-live" />
-              <span className="font-medium text-[var(--fg)]">
-                {activeOrQueued.length > 0
-                  ? `Uploading (${completedCount}/${queue.length})`
-                  : `${completedCount} of ${queue.length} uploaded`}
-              </span>
-              <span className="text-[var(--faint)] font-mono">
-                · {formatBytes(totalQueueSize)}
-              </span>
-            </div>
-            <button
-              onClick={cancelAll}
-              className="text-[11px] text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
-            >
-              {activeOrQueued.length > 0 ? 'Cancel all' : 'Dismiss'}
-            </button>
-          </div>
-
-          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-            {queue.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 text-xs bg-[var(--bg)]/70 p-2.5 rounded-xl border border-[var(--line)]/50"
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <FileIcon className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium truncate text-[var(--fg)]" title={item.name}>
-                        {item.name}
-                      </span>
-                      <span className="text-[10px] text-[var(--faint)] font-mono shrink-0">
-                        {formatBytes(item.size)}
-                      </span>
-                    </div>
-
-                    {/* Progress Bar or Status */}
-                    {item.status === 'uploading' && (
-                      <div className="w-full h-1 bg-[var(--line)] rounded-full overflow-hidden mt-1.5">
-                        <div
-                          className="h-full bg-[var(--fg)] transition-all duration-150 ease-out rounded-full"
-                          style={{ width: `${item.progress}%` }}
-                        />
-                      </div>
-                    )}
-
-                    {item.status === 'error' && (
-                      <span className="text-[10px] text-[var(--danger)] block mt-0.5">
-                        {item.error || 'Failed'}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {item.status === 'uploading' && (
-                    <span className="text-[10px] text-[var(--muted)] font-mono tabular-nums">
-                      {item.progress}%
-                    </span>
-                  )}
-                  {item.status === 'completed' && (
-                    <Check className="w-4 h-4 text-[var(--success)]" />
-                  )}
-                  {item.status === 'error' && item.canRetry && (
-                    <button
-                      type="button"
-                      disabled={storageDisabled}
-                      onClick={() => retryUpload(item.id)}
-                      aria-label={`Retry upload of ${item.name}`}
-                      className="rounded-lg border border-[var(--line)] px-2.5 py-1.5 font-medium text-[var(--fg)] hover:bg-[var(--hover)] disabled:opacity-50"
-                    >
-                      Retry
-                    </button>
-                  )}
-                  {item.status === 'queued' && (
-                    <span className="text-[10px] text-[var(--faint)] font-mono">Queued</span>
-                  )}
-                  <button
-                    onClick={() => cancelUpload(item.id)}
-                    className="w-5 h-5 flex items-center justify-center rounded-md text-[var(--faint)] hover:text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
-                    title="Remove"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Just Completed Badge */}
-      {justCompletedCount !== null && queue.length === 0 && (
-        <div className="rounded-2xl border border-[var(--success-line)] bg-[var(--success-bg)] p-3.5 flex items-center justify-center gap-2 text-xs font-medium text-[var(--success)] animate-pop-in shadow-xs">
-          <Check className="w-4 h-4" />
-          <span>
-            {justCompletedCount === 1 ? 'File uploaded to room' : `${justCompletedCount} files uploaded to room`}
-          </span>
-        </div>
-      )}
-
-      {/* Minimal Dropzone or Storage Limit Notice */}
       {storageDisabled ? (
-        <div className="flex flex-col items-center justify-center gap-2.5 w-full py-7 sm:py-8 px-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/30 text-center select-none shadow-xs">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--muted)]">
-            <Upload className="w-4 h-4 opacity-40" />
-          </div>
-          <div className="text-center space-y-1">
-            <p className="text-xs sm:text-sm font-medium text-[var(--muted)]">
-              File sharing is temporarily unavailable
-            </p>
-            <p className="text-[11px] text-[var(--faint)]">
-              Global storage safety limit reached. Existing files remain downloadable.
-            </p>
-          </div>
+        <div className="alert alert-warning">
+          <AlertCircle size={16} className="shrink-0 mt-px" />
+          <span>Uploads are paused because the service storage limit was reached. Existing files can still be downloaded.</span>
         </div>
       ) : (
         <div
-          className={`
-            flex flex-col items-center justify-center gap-2.5 w-full py-7 sm:py-8 px-6
-            rounded-2xl border border-dashed transition-all duration-200 select-none
-            ${
-              dragOver
-                ? 'border-[var(--fg)] bg-[var(--hover)]/80 scale-[1.008]'
-                : 'border-[var(--line)] hover:border-[var(--faint)] hover:bg-[var(--surface)]/50'
-            }
-          `}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
+          className={`dropzone ${dragOver ? 'is-over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
         >
-          <div 
-            onClick={() => fileInputRef.current?.click()}
-            className="w-10 h-10 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--faint)] hover:scale-105 transition-all shadow-2xs cursor-pointer"
-            title="Browse files to upload"
-          >
-            <Upload className={`w-4 h-4 transition-transform duration-200 ${dragOver ? '-translate-y-0.5 text-[var(--fg)]' : ''}`} />
-          </div>
-
-          <div className="text-center space-y-1">
-            <div className="text-xs sm:text-sm font-medium text-[var(--fg)]">
-              Drop files or folder here, or{' '}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="underline underline-offset-3 decoration-[var(--line)] hover:decoration-[var(--fg)] transition-colors cursor-pointer"
-              >
-                browse files
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="w-11 h-11 rounded-xl grid place-items-center bg-[var(--accent-soft)] text-[var(--accent)] shrink-0" aria-label="Choose files to upload">
+            <Upload size={19} />
+          </button>
+          <div className="flex-1 min-w-0">
+            <p className="text-[14.5px] font-medium">
+              <span className="hidden md:inline">Drop files here or </span>
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="text-[var(--accent)] font-semibold hover:underline underline-offset-2">
+                <span className="md:hidden">Choose files</span><span className="hidden md:inline">browse</span>
               </button>
-              {' / '}
-              <button
-                type="button"
-                onClick={() => folderInputRef.current?.click()}
-                className="underline underline-offset-3 decoration-[var(--line)] hover:decoration-[var(--fg)] transition-colors cursor-pointer"
-              >
-                folder
-              </button>
-            </div>
-            <p className="text-[11px] text-[var(--faint)]">
-              Up to 1 GB per file · 2.5 GB room limit · 2-hour ephemeral lifetime
+              <span className="text-[var(--muted)] font-normal"> · </span>
+              <button type="button" onClick={() => folderInputRef.current?.click()} className="text-[var(--muted)] hover:text-[var(--fg)] hover:underline underline-offset-2">folder</button>
             </p>
+            <p className="text-[12.5px] text-[var(--muted)] mt-0.5">Up to 1 GB per file · 2.5 GB per room</p>
           </div>
         </div>
+      )}
+
+      {queue.length > 0 && (
+        <div className="card p-3 animate-rise" aria-live="polite">
+          <div className="flex items-center justify-between gap-2 px-1 pb-2">
+            <p className="text-[13px] font-medium">
+              {activeOrQueued.length > 0 ? `Uploading ${completedCount + 1 > queue.length ? queue.length : completedCount + 1} of ${queue.length}` : `${completedCount} of ${queue.length} uploaded`}
+            </p>
+            <button type="button" onClick={cancelAll} className="btn btn-ghost btn-sm h-7 px-2 text-[12.5px]">
+              {activeOrQueued.length > 0 ? 'Cancel all' : 'Clear'}
+            </button>
+          </div>
+          <ul className="space-y-1 max-h-52 overflow-y-auto">
+            {queue.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 px-1 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[13.5px] truncate" title={item.name}>{item.name}</span>
+                    <span className="mono text-[11.5px] text-[var(--muted)] shrink-0">
+                      {item.status === 'uploading' ? `${item.progress}%` : item.status === 'queued' ? 'Waiting' : formatBytes(item.size, 1)}
+                    </span>
+                  </div>
+                  {(item.status === 'uploading' || item.status === 'queued') && (
+                    <div className="progress mt-1.5"><span style={{ width: `${item.progress}%` }} /></div>
+                  )}
+                  {item.status === 'error' && <p className="text-[12px] text-[var(--danger)] mt-0.5">{item.error || 'Upload failed'}</p>}
+                </div>
+                {item.status === 'completed' && <Check size={16} className="text-[var(--success)] shrink-0" aria-label="Uploaded" />}
+                {item.status === 'error' && item.canRetry && (
+                  <button type="button" disabled={storageDisabled} onClick={() => retryUpload(item.id)} className="btn btn-secondary btn-sm h-7 px-2.5 text-[12.5px]" aria-label={`Retry ${item.name}`}>
+                    Retry
+                  </button>
+                )}
+                {item.status !== 'completed' && (
+                  <button type="button" onClick={() => cancelUpload(item.id)} className="icon-btn icon-btn-sm is-danger" aria-label={`Remove ${item.name}`} title="Remove">
+                    <X size={15} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {justCompletedCount !== null && queue.length === 0 && (
+        <p className="flex items-center gap-2 text-[13px] text-[var(--success)] px-1 animate-rise" role="status">
+          <Check size={15} /> {justCompletedCount === 1 ? 'File shared with the room' : `${justCompletedCount} files shared with the room`}
+        </p>
       )}
     </div>
   );

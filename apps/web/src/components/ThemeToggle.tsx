@@ -3,42 +3,34 @@
 import { useEffect, useState } from 'react';
 import { Sun, Moon } from 'lucide-react';
 
+function currentTheme(): 'light' | 'dark' {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark' || attr === 'light') return attr;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark' | null>(null);
 
   useEffect(() => {
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || 
-      (!document.documentElement.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    setTheme(isDark ? 'dark' : 'light');
+    setTheme(currentTheme());
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setTheme(currentTheme());
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
-    localStorage.setItem('droproom_theme', nextTheme);
+  const toggle = () => {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('droproom_theme', next); } catch {}
+    setTheme(next);
   };
 
-  useEffect(() => {
-    const saved = localStorage.getItem('droproom_theme');
-    if (saved === 'dark' || saved === 'light') {
-      setTheme(saved);
-      document.documentElement.setAttribute('data-theme', saved);
-    }
-  }, []);
-
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
   return (
-    <button
-      onClick={toggleTheme}
-      className="w-8.5 h-8.5 rounded-xl border border-transparent hover:border-[var(--line)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--hover)] transition-all cursor-pointer"
-      title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-      aria-label="Toggle theme"
-    >
-      {theme === 'dark' ? (
-        <Sun className="w-4 h-4 text-[var(--muted)]" />
-      ) : (
-        <Moon className="w-4 h-4 text-[var(--muted)]" />
-      )}
+    <button type="button" onClick={toggle} className="icon-btn" title={label} aria-label={label}>
+      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
 }
