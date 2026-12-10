@@ -133,6 +133,19 @@ export class RoomDurableObject extends DurableObject {
     // Host-controlled room settings (added later; existing rooms keep the defaults).
     try { this.ctx.storage.sql.exec('ALTER TABLE room ADD COLUMN lifetime_ms INTEGER'); } catch (e) {}
     try { this.ctx.storage.sql.exec('ALTER TABLE room ADD COLUMN auto_join INTEGER DEFAULT 0'); } catch (e) {}
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS removed_participants (id TEXT PRIMARY KEY)');
+  }
+
+  /**
+   * True only for an admitted guest. 'host'/'admin' are reserved: the host is
+   * proven by the admin token, never by a session id (which anyone can send).
+   */
+  private isGuest(id: unknown): id is string {
+    return typeof id === 'string' && id !== 'host' && id !== 'admin' && !!this.getParticipant(id);
+  }
+
+  private isRemoved(id: unknown): boolean {
+    return typeof id === 'string' && this.ctx.storage.sql.exec('SELECT 1 FROM removed_participants WHERE id = ?', id).toArray().length > 0;
   }
 
   // ───────── Room settings helpers ─────────
@@ -756,7 +769,9 @@ export class RoomDurableObject extends DurableObject {
       }
 
       const isAdmin = url.searchParams.get('adminToken') === this.adminToken;
-      const participantId = url.searchParams.get('participantId') || undefined;
+      const rawPid = url.searchParams.get('participantId') || undefined;
+      // 'host'/'admin' can only be claimed with the admin token.
+      const participantId = rawPid && rawPid !== 'host' && rawPid !== 'admin' ? rawPid : undefined;
 
       const webSocketPair = new WebSocketPair();
       const [client, server] = Object.values(webSocketPair);
@@ -767,7 +782,11 @@ export class RoomDurableObject extends DurableObject {
       this.ensureHostParticipant();
 
       // Load initial state if they are already a participant or admin
-      if (isAdmin || (participantId && this.getParticipant(participantId))) {
+      if (!isAdmin && this.isRemoved(participantId)) {
+        this.setSession(server, { isAdmin: false });
+        this.send(server, { type: 'JOIN_REJECTED', payload: { reason: 'The host removed you from this room.', removed: true } });
+        server.close(1000, 'removed');
+      } else if (isAdmin || this.isGuest(participantId)) {
         if (isAdmin) {
           this.updateParticipantStatus('host', 'online');
         } else if (participantId) {
@@ -812,13 +831,7 @@ export class RoomDurableObject extends DurableObject {
         });
       }
 
-      let isAuth = false;
-      if (adminToken === this.adminToken) isAuth = true;
-      if (!isAuth && (sessionId === 'host' || sessionId === 'admin')) isAuth = true;
-      if (!isAuth && sessionId) {
-        const p = this.getParticipant(sessionId);
-        if (p) isAuth = true;
-      }
+      const isAuth = (!!adminToken && adminToken === this.adminToken) || this.isGuest(sessionId);
       if (!isAuth) return new Response('Unauthorized', { status: 403 });
 
       // Enforce 2.5 GB max total storage per room
@@ -841,19 +854,11 @@ export class RoomDurableObject extends DurableObject {
       const roomRow = this.ctx.storage.sql.exec('SELECT * FROM room WHERE id = ? LIMIT 1', this.roomId).toArray()[0];
       if (!roomRow || roomRow.status !== 'active') return new Response('Unauthorized (room)', { status: 403 });
 
-      let isAuth = false;
-      if (adminToken === this.adminToken) isAuth = true;
-      if (!isAuth && (sessionId === 'host' || sessionId === 'admin')) isAuth = true;
-      if (!isAuth && sessionId) {
-        const p = this.getParticipant(sessionId);
-        if (p) isAuth = true;
-      }
-      
+      const isAuth = (!!adminToken && adminToken === this.adminToken) || this.isGuest(sessionId);
       if (!isAuth) return new Response('Unauthorized (participant)', { status: 403 });
 
-      const filesInDb = this.ctx.storage.sql.exec('SELECT id FROM files').toArray();
       const fileRow = this.ctx.storage.sql.exec('SELECT object_key, original_name FROM files WHERE id = ? LIMIT 1', fileId).toArray()[0];
-      if (!fileRow) return new Response(`Not found. Searched for ${fileId}, DB has: ${JSON.stringify(filesInDb)}`, { status: 404 });
+      if (!fileRow) return new Response('File not found', { status: 404 });
 
       return new Response(JSON.stringify({ 
         objectKey: fileRow.object_key,
@@ -873,9 +878,8 @@ export class RoomDurableObject extends DurableObject {
         });
       }
 
-      const isUploader = (sessionId && fileRow.uploader_id === sessionId) ||
-                         (adminToken === this.adminToken && (fileRow.uploader_id === 'host' || fileRow.uploader_id === 'admin'));
-      const isAdmin = adminToken === this.adminToken;
+      const isAdmin = !!adminToken && adminToken === this.adminToken;
+      const isUploader = this.isGuest(sessionId) && fileRow.uploader_id === sessionId;
       if (!isUploader && !isAdmin) {
         return new Response(JSON.stringify({ error: 'Unauthorized to delete this file' }), {
           status: 403,
@@ -937,20 +941,13 @@ export class RoomDurableObject extends DurableObject {
       let effectiveUploaderId = participantId || sessionId;
       let effectiveUploaderName = 'Guest';
 
-      if (adminToken === this.adminToken || participantId === 'admin' || sessionId === 'admin' || participantId === 'host' || sessionId === 'host') {
-        if (adminToken === this.adminToken) {
-          isAuth = true;
-          effectiveUploaderId = 'host';
-          effectiveUploaderName = 'Host';
-        }
-      }
-
-      if (!isAuth && effectiveUploaderId) {
-        const p = this.getParticipant(effectiveUploaderId);
-        if (p) {
-          isAuth = true;
-          effectiveUploaderName = p.displayName;
-        }
+      if (adminToken && adminToken === this.adminToken) {
+        isAuth = true;
+        effectiveUploaderId = 'host';
+        effectiveUploaderName = 'Host';
+      } else if (this.isGuest(effectiveUploaderId)) {
+        isAuth = true;
+        effectiveUploaderName = this.getParticipant(effectiveUploaderId)!.displayName;
       }
 
       if (!isAuth) {
@@ -1055,14 +1052,16 @@ export class RoomDurableObject extends DurableObject {
           if (!session.isAdmin) return;
           const { participantId } = event.payload;
           if (typeof participantId !== 'string' || !participantId) return;
+          if (participantId === 'host' || participantId === 'admin') return;
           this.ctx.storage.sql.exec('DELETE FROM participants WHERE id = ?', participantId);
+          // Remember the removal so reconnects (or open-room auto-join) don't let them back in.
+          this.ctx.storage.sql.exec('INSERT OR IGNORE INTO removed_participants (id) VALUES (?)', participantId);
           for (const socket of this.getAllWebSockets()) {
             const sess = this.getSession(socket);
             if (sess?.participantId === participantId) {
-              this.send(socket, { type: 'JOIN_REJECTED', payload: { reason: 'Removed by host' } });
+              this.send(socket, { type: 'JOIN_REJECTED', payload: { reason: 'The host removed you from this room.', removed: true } });
               socket.close();
               this.sessions.delete(socket);
-              break;
             }
           }
           this.broadcast({ type: 'PARTICIPANT_REMOVED', payload: { participantId } });
@@ -1440,6 +1439,7 @@ export class RoomDurableObject extends DurableObject {
     this.ctx.storage.sql.exec('DELETE FROM messages');
     this.ctx.storage.sql.exec('DELETE FROM files');
     this.ctx.storage.sql.exec('DELETE FROM reactions');
+    this.ctx.storage.sql.exec('DELETE FROM removed_participants');
     this.cleanupAlarmSet = false;
 
     try {

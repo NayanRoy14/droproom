@@ -373,6 +373,14 @@ export default {
           });
         }
 
+        // Only these room endpoints are public. Everything else on the Durable Object
+        // (/init, /authorize-*, /file-complete, /global-*) is internal and must only be
+        // reached through the handlers above — forwarding it let anyone re-init a room
+        // with their own admin token.
+        if (!['/ws', '/info', '/status', '/end-room'].includes(path)) {
+          return new Response('Not found', { status: 404, headers: corsHeaders });
+        }
+
         const id = env.ROOM_DO.idFromName(roomId);
         const roomDO = env.ROOM_DO.get(id);
         

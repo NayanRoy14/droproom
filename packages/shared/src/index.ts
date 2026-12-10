@@ -113,7 +113,7 @@ export type ServerEvent =
   | { type: 'JOIN_REQUEST_RECEIVED'; payload: JoinRequest }
   | { type: 'JOIN_REQUEST_RESOLVED'; payload: { participantId: string } }
   | { type: 'JOIN_APPROVED'; payload: { sessionId: string; roomId: string; participant: Participant } }
-  | { type: 'JOIN_REJECTED'; payload: { reason?: string } }
+  | { type: 'JOIN_REJECTED'; payload: { reason?: string; removed?: boolean } }
   | { type: 'PARTICIPANT_JOINED'; payload: Participant }
   | { type: 'PARTICIPANT_LEFT'; payload: { participantId: string } }
   | { type: 'PARTICIPANT_REMOVED'; payload: { participantId: string } }

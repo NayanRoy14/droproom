@@ -280,6 +280,13 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   // ───────── Pre-room states ─────────
   const home = <button onClick={() => router.push('/')} className="btn btn-primary btn-lg btn-block">Back to DropXYZ</button>;
 
+  if (status === 'ended' && !room) {
+    return (
+      <StatusScreen icon={<DoorClosed size={22} />} title="Room not found" actions={home}>
+        Check the code <span className="mono uppercase text-[var(--fg)]">{normalizedId}</span> — or the room may have already closed.
+      </StatusScreen>
+    );
+  }
   if (status === 'ended') {
     return (
       <StatusScreen icon={<DoorClosed size={22} />} title="This room has closed" actions={home}>

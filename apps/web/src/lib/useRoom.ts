@@ -36,6 +36,12 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
 
   const connect = useCallback(() => {
     if (isEndedRef.current || isRejectedRef.current) return;
+    if (!adminToken && typeof window !== 'undefined' && sessionStorage.getItem(`dropxyz_removed_${cleanRoomId}`)) {
+      isRejectedRef.current = true;
+      setRejectReason('The host removed you from this room.');
+      setStatus('rejected');
+      return;
+    }
     if (ws.current) {
       ws.current.onclose = null;
       ws.current.close();
@@ -151,6 +157,8 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
             }
             if (typeof window !== 'undefined') {
               sessionStorage.removeItem(`dropxyz_session_${cleanRoomId}`);
+              // Stay out after a reload if the host removed this person.
+              if (data.payload.removed) sessionStorage.setItem(`dropxyz_removed_${cleanRoomId}`, '1');
             }
             setStatus('rejected');
             setRejectReason(data.payload.reason || 'Admin declined your request.');
