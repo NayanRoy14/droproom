@@ -20,7 +20,7 @@ import { Modal, StatusScreen, useToasts } from '@/components/ui';
 import { FileList } from '@/components/room/FileList';
 import { MessageList } from '@/components/room/MessageList';
 import { FilesPane } from '@/components/room/FilesPane';
-import { ShareCard } from '@/components/room/ShareCard';
+import { ShareBar, HostSettings } from '@/components/room/ShareCard';
 import { PeopleList } from '@/components/room/PeopleList';
 import { upsertRecentRoom, removeRecentRoom } from '@/lib/recentRooms';
 
@@ -383,9 +383,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   const filesPane = (
     <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
-      <div className="max-w-[860px] mx-auto w-full px-4 sm:px-8 pt-5">
-        <ShareCard room={room} roomId={normalizedId} isAdmin={isAdmin} now={now} onCopy={copyText} onQr={() => setShowInvite(true)} onSettings={updateSettings} />
-      </div>
       <FilesPane hasFiles={files.length > 0} disabled={storageDisabled} onFiles={attachFiles}
         footer={files.length > 0 ? <p className="px-1 text-[12px] text-[var(--faint)] mono">{files.length} {files.length === 1 ? 'file' : 'files'} · {formatBytes(totalBytes, 1)} of 2.5 GB</p> : null}>
         <FileUpload
@@ -426,17 +423,18 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden">
-      <header className="topbar" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <a href="/" className="flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-sm:hidden">DropXYZ</span></a>
-        <span className="text-[var(--line-strong)]" aria-hidden>/</span>
-        <p className="min-w-0 flex-1 flex items-center gap-2 font-semibold">
-          <span className="truncate">Room <span className="mono uppercase">{normalizedId}</span></span>
-          <span className={`badge font-normal ${remaining < 10 * 60_000 ? '!text-[var(--warning)]' : ''}`}><Clock size={12} className="mr-1" />{formatRemainingShort(remaining)}</span>
-        </p>
+      <header className="topbar gap-2 sm:gap-3" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <a href="/" className="flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-lg:hidden">DropXYZ</span></a>
+        <span className="h-6 w-px bg-[var(--line)] max-sm:hidden" aria-hidden />
+        <ShareBar roomId={normalizedId} onCopy={copyText} onQr={() => setShowInvite(true)} />
+        <span className={`ml-auto h-9 shrink-0 inline-flex items-center gap-1.5 px-2 rounded-lg text-[13px] ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title="Time until the room and its files are deleted">
+          <Clock size={14} /><span>{formatRemainingShort(remaining).replace(' left', '')}<span className="max-sm:hidden"> left</span></span>
+        </span>
         {isAdmin
-          ? <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setShowEnd(true)}><LogOut size={15} /><span className="max-sm:hidden">End room</span><span className="sm:hidden">End</span></button>
-          : <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.push('/')}><LogOut size={15} /> Leave</button>}
+          ? <button type="button" className="btn btn-danger-ghost btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" onClick={() => setShowEnd(true)} aria-label="End room"><LogOut size={15} /><span className="max-sm:hidden">End room</span></button>
+          : <button type="button" className="btn btn-ghost btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" onClick={() => router.push('/')} aria-label="Leave room"><LogOut size={15} /><span className="max-sm:hidden">Leave</span></button>}
       </header>
+      {isAdmin && <HostSettings room={room} now={now} onSettings={updateSettings} />}
 
       {reconnecting && (
         <div role="status" className="shrink-0 flex items-center justify-center gap-2 px-4 py-1.5 text-[13px] bg-[var(--warning-soft)] text-[var(--warning)]">
