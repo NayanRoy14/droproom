@@ -364,6 +364,7 @@ export class RoomDurableObject extends DurableObject {
       let continuationToken: string | null = null;
       let totalBytes = 0;
       let count = 0;
+      let swept = 0;
       let isTruncated = true;
 
       while (isTruncated) {
@@ -377,9 +378,19 @@ export class RoomDurableObject extends DurableObject {
           throw new Error(`R2 list failed with status ${listRes.status}`);
         }
         const xml = await listRes.text();
-        const sizeMatches = xml.matchAll(/<Size>(\d+)<\/Size>/g);
-        for (const match of sizeMatches) {
-          totalBytes += parseInt(match[1], 10);
+        // No room outlives 24 hours, so anything older than 25 hours is a leftover
+        // (failed cleanup, abandoned upload) and is deleted instead of counted.
+        const cutoff = Date.now() - (EXTENDED_ROOM_LIFETIME_MS + 60 * 60 * 1000);
+        for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+          const key = (m[1].match(/<Key>([\s\S]*?)<\/Key>/) || [])[1];
+          const size = parseInt((m[1].match(/<Size>(\d+)<\/Size>/) || [])[1] || '0', 10);
+          const modified = Date.parse((m[1].match(/<LastModified>([^<]+)<\/LastModified>/) || [])[1] || '');
+          if (key && Number.isFinite(modified) && modified < cutoff) {
+            const objectUrl = `https://${this.env.R2_BUCKET_NAME}.${this.env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/${key.replace(/&amp;/g, '&').split('/').map(encodeURIComponent).join('/')}`;
+            const del = await fetch(await aws.sign(new Request(objectUrl, { method: 'DELETE' }))).catch(() => null);
+            if (del && (del.ok || del.status === 404)) { swept++; continue; }
+          }
+          totalBytes += size;
           count++;
         }
 
@@ -401,7 +412,7 @@ export class RoomDurableObject extends DurableObject {
         totalBytes, Date.now(), status, discrepancy
       );
 
-      console.log(`[R2 RECONCILIATION] Completed: actualR2=${totalBytes}B (${count} objs), trackedBefore=${trackedBefore}B, discrepancy=${discrepancy}B, status=${status}`);
+      console.log(`[R2 RECONCILIATION] Completed: swept ${swept} leftover objects; actualR2=${totalBytes}B (${count} objs), trackedBefore=${trackedBefore}B, discrepancy=${discrepancy}B, status=${status}`);
       return { actualR2Bytes: totalBytes, objectCount: count, trackedBefore, discrepancy, status };
     } catch (err: any) {
       console.error('[R2 RECONCILIATION FAILED]', err);
@@ -521,6 +532,19 @@ export class RoomDurableObject extends DurableObject {
         }
 
         const reservedBytes = Number(resRow.reserved_bytes || 0);
+
+        // The stored object must be exactly what was reserved; otherwise release and refuse.
+        if (verifiedActualBytes !== reservedBytes || resRow.room_id !== roomId) {
+          this.ctx.storage.sql.exec("UPDATE storage_reservations SET state = 'released' WHERE id = ?", reservationId);
+          this.ctx.storage.sql.exec(
+            "UPDATE global_storage_state SET reserved_storage_bytes = CASE WHEN reserved_storage_bytes >= ? THEN reserved_storage_bytes - ? ELSE 0 END WHERE id = 'current'",
+            reservedBytes, reservedBytes
+          );
+          return new Response(JSON.stringify({ error: 'Uploaded file does not match its reservation', code: 'SIZE_MISMATCH' }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
 
         this.ctx.storage.sql.exec(
           "UPDATE storage_reservations SET state = 'completed' WHERE id = ?",

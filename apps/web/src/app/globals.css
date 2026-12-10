@@ -196,6 +196,22 @@
   .chat-column { width: 100%; max-width: 740px; margin: 0 auto; }
   /* Inside the desktop card the chat needs its own side padding; on phones the page column provides it. */
   .chat-panel .chat-scroll, .chat-panel .chat-compose { padding-left: 14px; padding-right: 14px; }
+  /* On phones the chat sits in the page column; give messages room for their 8px hover bleed and toolbar. */
+  .chat-scroll { margin-left: -8px; margin-right: -8px; padding-left: 8px; padding-right: 8px; }
+  .chat-panel .chat-scroll { margin-left: 0; margin-right: 0; }
+
+  /* Touch screens: thumb-sized targets without changing the desktop look. */
+  @media (pointer: coarse) {
+    .icon-btn { width: 40px; height: 40px; }
+    .icon-btn-sm { width: 38px; height: 38px; border-radius: 9px; }
+    .composer .send-btn { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+    .tab { min-height: 40px; }
+    [role=alertdialog] .btn { min-height: 38px; }
+    .switch::before { content: ""; position: absolute; inset: -12px -8px; }
+    .dropzone button { padding-top: 10px; padding-bottom: 10px; margin-top: -10px; margin-bottom: -10px; }
+    /* iOS zooms into any field under 16px when it gets focus. */
+    input:not([type=checkbox]):not([type=radio]), textarea { font-size: 16px !important; }
+  }
   .chat-panel .msg-them .msg-text, .chat-panel .msg-me .msg-text { font-size: 14.5px; }
   .msg-them .msg-text { font-size: 15.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
   .msg-me .msg-text {

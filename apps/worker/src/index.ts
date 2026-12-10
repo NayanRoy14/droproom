@@ -178,12 +178,16 @@ export default {
             const r2Url = new URL(`https://${env.R2_BUCKET_NAME}.${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/${objectKey}`);
             r2Url.searchParams.set('X-Amz-Expires', '900'); // 15 minutes
             
-            const signed = await aws.sign(new Request(r2Url.toString(), {
+            // The exact byte count is part of the signature, so R2 rejects any upload
+            // larger (or smaller) than the space reserved for it.
+            const signed = await aws.sign(r2Url.toString(), {
               method: 'PUT',
-              headers: {
-                'Content-Type': typeof mimeType === 'string' && mimeType ? mimeType : 'application/octet-stream'
-              }
-            }), { aws: { signQuery: true } });
+              headers: { 'Content-Length': String(size) },
+              aws: { signQuery: true, allHeaders: true },
+            });
+            if (!new URL(signed.url).searchParams.get('X-Amz-SignedHeaders')?.includes('content-length')) {
+              throw new Error('upload size was not signed');
+            }
 
             return new Response(JSON.stringify({
               uploadUrl: signed.url,
@@ -310,10 +314,22 @@ export default {
             return new Response(JSON.stringify({ error: 'Failed to verify object in storage' }), { status: 500, headers: corsHeaders });
           }
 
+          // Anything stored that we refuse to record must not stay in the bucket.
+          const discard = async () => {
+            try {
+              const delUrl = `https://${env.R2_BUCKET_NAME}.${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/${objectKey}`;
+              await fetch(await aws.sign(new Request(delUrl, { method: 'DELETE' })));
+            } catch {}
+          };
+
           // 2. Commit storage reservation atomically inside global DO
           const globalId = env.ROOM_DO.idFromName('__GLOBAL_STORAGE__');
           const globalDO = env.ROOM_DO.get(globalId);
-          if (reservationId) {
+          if (!reservationId) {
+            await discard();
+            return new Response(JSON.stringify({ error: 'Upload has no storage reservation' }), { status: 400, headers: corsHeaders });
+          }
+          {
             const commitRes = await globalDO.fetch(new Request('http://do/global-storage/commit', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -321,17 +337,11 @@ export default {
             }));
 
             if (!commitRes.ok) {
+              await discard();
               const commitErr = await commitRes.json().catch(() => ({}));
               return new Response(JSON.stringify(commitErr), { status: commitRes.status, headers: corsHeaders });
             }
-          } else {
-            await globalDO.fetch(new Request('http://do/global-storage/record', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ size: actualSize })
-            }));
           }
-
           // 3. Forward to Room DO to record in room DB and broadcast FILE_SHARED
           const id = env.ROOM_DO.idFromName(roomId);
           const roomDO = env.ROOM_DO.get(id);

@@ -428,8 +428,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         <a href="/" className="flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-lg:hidden">DropXYZ</span></a>
         <span className="h-6 w-px bg-[var(--line)] max-sm:hidden" aria-hidden />
         <ShareBar roomId={normalizedId} onCopy={copyText} onQr={() => setShowInvite(true)} />
-        <span className={`ml-auto h-9 shrink-0 inline-flex items-center gap-1.5 px-2 rounded-lg text-[13px] ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title="Time until the room and its files are deleted">
-          <Clock size={14} /><span>{formatRemainingShort(remaining).replace(' left', '')}<span className="max-sm:hidden"> left</span></span>
+        <span className={`ml-auto h-9 shrink-0 inline-flex items-center gap-1.5 px-2 max-[359px]:px-0.5 rounded-lg text-[13px] whitespace-nowrap ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title="Time until the room and its files are deleted">
+          <Clock size={14} className="max-[359px]:hidden" /><span>{formatRemainingShort(remaining).replace(' left', '')}<span className="max-sm:hidden"> left</span></span>
         </span>
         {isAdmin
           ? <button type="button" className="btn btn-danger-ghost btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" onClick={() => setShowEnd(true)} aria-label="End room"><LogOut size={15} /><span className="max-sm:hidden">End room</span></button>

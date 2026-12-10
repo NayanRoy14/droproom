@@ -9,7 +9,7 @@ export const MAX_ROOM_STORAGE_BYTES = 2684354560; // 2.5 GiB max per room
 export const STORAGE_WARNING_THRESHOLD_BYTES = 7516192768; // 7 GiB warning threshold
 export const STORAGE_CRITICAL_THRESHOLD_BYTES = 8053063680; // 7.5 GiB critical threshold
 export const UPLOAD_RESERVATION_TTL_SECONDS = 900; // 15 minutes
-export const STORAGE_RECONCILIATION_INTERVAL_SECONDS = 3600; // 1 hour
+export const STORAGE_RECONCILIATION_INTERVAL_SECONDS = 600; // 10 minutes (also sweeps leftovers)
 
 export type StorageHealthState = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'HARD_LIMIT';
 
