@@ -209,7 +209,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       setHighlightedId(id);
       setTimeout(() => setHighlightedId(null), 1500);
     });
-  }, [pushToast, chatVisible, isWide]);
+  }, [pushToast, chatVisible]);
 
   const copyText = useCallback(async (text: string) => {
     try { await navigator.clipboard.writeText(text); return true; }
