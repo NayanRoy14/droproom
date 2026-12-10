@@ -48,7 +48,7 @@ export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false }: QRCod
   }
 
   return (
-    <Modal open={isOpen} onClose={onClose} title="Invite people" labelledBy="invite-title" maxWidth={380}>
+    <Modal open={isOpen} onClose={onClose} title="Share room" labelledBy="invite-title" maxWidth={380}>
       <div className="modal-body text-center">
         <div className="mx-auto w-[200px] h-[200px] p-3 rounded-2xl bg-white border border-[var(--line)] grid place-items-center">
           {svg

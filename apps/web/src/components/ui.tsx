@@ -87,16 +87,16 @@ export function StatusScreen({ icon, title, children, actions, eyebrow }: {
   eyebrow?: ReactNode;
 }) {
   return (
-    <main className="wallpaper min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10">
-      <a href="/" className="flex items-center gap-2 mb-6 px-3 py-1.5 rounded-full bg-[var(--panel)] shadow-[var(--shadow-sm)] text-[var(--fg)] font-semibold tracking-tight hover:opacity-90 transition-opacity">
-        <DropLogo size={22} />
+    <main className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10">
+      <a href="/" className="flex items-center gap-2 mb-8 text-[var(--fg)] font-semibold tracking-tight hover:opacity-80 transition-opacity">
+        <DropLogo size={20} />
         DropXYZ
       </a>
-      <div className="card w-full max-w-[400px] p-6 sm:p-8 text-center animate-rise">
+      <div className="w-full max-w-[380px] text-center animate-rise">
         {icon && <div className="mx-auto mb-4 w-12 h-12 rounded-2xl grid place-items-center bg-[var(--surface)] text-[var(--fg)]">{icon}</div>}
         {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
-        <h1 className="display text-[26px] font-semibold leading-tight">{title}</h1>
-        {children && <div className="mt-2 text-sm text-[var(--muted)] leading-relaxed">{children}</div>}
+        <h1 className="serif text-[30px] leading-tight">{title}</h1>
+        {children && <div className="mt-3 text-[15px] text-[var(--muted)] leading-relaxed">{children}</div>}
         {actions && <div className="mt-6 space-y-2.5">{actions}</div>}
       </div>
     </main>

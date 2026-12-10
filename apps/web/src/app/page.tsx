@@ -1,18 +1,37 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Plus, Upload } from 'lucide-react';
-import { RoomList } from '@/components/shell/RoomList';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowRight, Menu, Plus, Upload, Radio } from 'lucide-react';
+import { Sidebar } from '@/components/Sidebar';
+import { DropLogo } from '@/components/DropLogo';
 import { filesFromDataTransfer } from '@/lib/dropFiles';
 import { useCreateRoom } from '@/lib/useCreateRoom';
+import { parseRoomCode } from '@/lib/roomCode';
+
+const LocalRoomsModal = dynamic(() => import('@/components/LocalRoomsModal').then(m => m.LocalRoomsModal), { ssr: false });
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Up late?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 export default function Home() {
+  const router = useRouter();
   const { createRoom, creating, error, clearError } = useCreateRoom();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [over, setOver] = useState(false);
+  const [nearby, setNearby] = useState(false);
+  const [hello, setHello] = useState('Hello');
   const depth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // Drop files anywhere to open a room with them.
+  useEffect(() => setHello(greeting()), []);
+
+  // Drop files anywhere to start a room with them.
   useEffect(() => {
     const hasFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types?.includes('Files'));
     const enter = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); depth.current++; setOver(true); };
@@ -20,9 +39,7 @@ export default function Home() {
     const overFn = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
     const drop = async (e: DragEvent) => {
       if (!hasFiles(e) || !e.dataTransfer) return;
-      e.preventDefault();
-      depth.current = 0;
-      setOver(false);
+      e.preventDefault(); depth.current = 0; setOver(false);
       const files = await filesFromDataTransfer(e.dataTransfer);
       if (files.length) createRoom(files);
     };
@@ -38,47 +55,72 @@ export default function Home() {
     };
   }, [createRoom]);
 
-  return (
-    <div className="shell">
-      <RoomList onCreateRoom={() => createRoom()} creating={creating} />
+  const join = (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = parseRoomCode(code);
+    if (!id) { setCodeError('Enter a 4-character room code, or paste an invite link.'); return; }
+    router.push(`/r/${id}`);
+  };
 
-      <main className="shell-main wallpaper max-lg:hidden">
-        <div className="flex-1 grid place-items-center p-6">
-          <div className="text-center">
-            <p className="inline-block rounded-full px-4 py-1.5 text-[15px] font-medium text-white" style={{ background: 'color-mix(in srgb, #0f3b40 45%, transparent)', backdropFilter: 'blur(6px)' }}>
-              Select a room, or start a new one
-            </p>
+  return (
+    <div className="h-[100dvh] flex overflow-hidden">
+      <Sidebar onCreateRoom={() => createRoom()} creating={creating} open={menuOpen} onClose={() => setMenuOpen(false)} />
+
+      <main className="flex-1 min-w-0 flex flex-col">
+        <header className="lg:hidden h-14 shrink-0 flex items-center gap-2 px-3">
+          <button type="button" className="icon-btn" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={19} /></button>
+          <span className="flex items-center gap-2 font-semibold"><DropLogo size={18} /> DropXYZ</span>
+        </header>
+
+        <div className="flex-1 flex flex-col items-center justify-center px-4 pb-16">
+          <div className="w-full max-w-[640px]">
+            <h1 className="serif text-center text-[34px] sm:text-[42px] leading-tight">
+              {over ? 'Drop to start a room' : hello}
+            </h1>
+            <p className="mt-2 text-center text-[15.5px] text-[var(--muted)]">Pass files and messages between people and devices. Nothing is kept once the room closes.</p>
+
+            <form onSubmit={join} className="composer mt-8">
+              <label htmlFor="home-code" className="sr-only">Room code or invite link</label>
+              <div className="flex items-center gap-2 p-2 pl-4">
+                <input id="home-code" className="flex-1 min-w-0 h-12 bg-transparent outline-none text-[16px] placeholder:text-[var(--faint)]"
+                  placeholder="Room code or invite link" autoComplete="off" spellCheck={false}
+                  value={code} aria-invalid={!!codeError} aria-describedby="home-code-hint"
+                  onChange={e => { setCode(e.target.value); setCodeError(''); }} />
+                <button type="submit" className="send-btn w-10 h-10" disabled={!code.trim()} aria-label="Join room"><ArrowRight size={18} /></button>
+              </div>
+            </form>
+            <p id="home-code-hint" role={codeError ? 'alert' : undefined} className={`mt-2 px-2 text-[13px] ${codeError ? 'text-[var(--danger)]' : 'sr-only'}`}>{codeError || 'For example 7GLK'}</p>
 
             <input ref={fileInput} type="file" multiple className="hidden" onChange={e => {
               const files = Array.from(e.target.files || []);
               e.target.value = '';
               if (files.length) createRoom(files);
             }} />
-            <div className={`mt-6 mx-auto w-[360px] rounded-3xl bg-[var(--panel)] p-6 shadow-[var(--shadow-lg)] transition-transform ${over ? 'scale-[1.03] ring-2 ring-[var(--accent)]' : ''}`}>
-              <div className="mx-auto w-14 h-14 rounded-full grid place-items-center bg-[var(--accent-soft)] text-[var(--accent)]"><Upload size={24} /></div>
-              <p className="mt-3 text-[18px] font-semibold">{over ? 'Let go to share' : creating ? 'Opening your room…' : 'Drop files to start a room'}</p>
-              <p className="mt-1 text-[14px] text-[var(--muted)]">We’ll open a room and upload them. Up to 1 GB per file.</p>
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <button type="button" className="btn btn-secondary" onClick={() => fileInput.current?.click()} disabled={creating}>Choose files</button>
-                <button type="button" className="btn btn-accent" onClick={() => createRoom()} disabled={creating}><Plus size={17} /> New room</button>
-              </div>
-              {error && (
-                <div role="alert" className="alert alert-danger mt-4 text-left">
-                  <AlertCircle size={16} className="shrink-0 mt-px" /><span className="flex-1">{error}</span>
-                  <button type="button" className="underline" onClick={clearError}>Dismiss</button>
-                </div>
-              )}
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" className="btn btn-secondary btn-sm rounded-full" onClick={() => createRoom()} disabled={creating}>
+                {creating ? <span className="spinner w-3.5 h-3.5" /> : <Plus size={15} />} New room
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm rounded-full" onClick={() => fileInput.current?.click()} disabled={creating}>
+                <Upload size={15} /> Upload files
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm rounded-full" onClick={() => setNearby(true)}>
+                <Radio size={15} /> Rooms nearby
+              </button>
             </div>
+
+            {error && (
+              <div role="alert" className="alert alert-danger mt-6">
+                <AlertCircle size={16} className="shrink-0 mt-px" /><span className="flex-1">{error}</span>
+                <button type="button" className="underline" onClick={clearError}>Dismiss</button>
+              </div>
+            )}
           </div>
         </div>
+
+        <p className="pb-4 text-center text-[12.5px] text-[var(--faint)]">Rooms close after 2 hours, or 24 if the host extends them.</p>
       </main>
 
-      {error && (
-        <div role="alert" className="lg:hidden fixed left-3 right-3 bottom-24 z-50 alert alert-danger bg-[var(--panel)] shadow-[var(--shadow-lg)]">
-          <AlertCircle size={16} className="shrink-0 mt-px" /><span className="flex-1">{error}</span>
-          <button type="button" className="underline" onClick={clearError}>Dismiss</button>
-        </div>
-      )}
+      {nearby && <LocalRoomsModal isOpen={nearby} onClose={() => setNearby(false)} onJoinRoom={id => router.push(`/r/${id}`)} onCreateRoom={() => createRoom()} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -17,6 +18,9 @@ const geistMono = localFont({
   preload: false,
 });
 
+// Serif for headings only (greeting, dialog titles, status screens).
+const serif = Source_Serif_4({ subsets: ["latin"], weight: ["400"], variable: "--font-serif", display: "swap" });
+
 export const metadata: Metadata = {
   title: "DropXYZ — temporary rooms for files and chat",
   description: "Create a temporary room to pass files and messages between people and devices. Rooms close within two hours.",
@@ -28,8 +32,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f7f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1112" },
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#262624" },
   ],
 };
 
@@ -38,7 +42,7 @@ const themeScript = `try{var t=localStorage.getItem('droproom_theme');if(t==='da
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

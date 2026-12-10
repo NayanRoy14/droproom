@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { Upload, X, Check, AlertCircle } from 'lucide-react';
+import { X, Check, AlertCircle } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import { formatBytes } from '@/lib/utils';
-import { filesFromDataTransfer } from '@/lib/dropFiles';
 
 const MAX_FILE_SIZE = 1024 * 1024 * 1024; // 1 GB
 const MAX_ROOM_STORAGE = 2.5 * 1024 * 1024 * 1024; // 2.5 GB
@@ -66,11 +65,8 @@ export function FileUpload({
     const done = counted.reduce((a, i) => a + i.size * (i.status === 'completed' ? 1 : i.progress / 100), 0);
     onProgress({ active, total: live.length, failed, percent: bytes ? Math.round((done / bytes) * 100) : 100 });
   }, [queue, onProgress]);
-  const [dragOver, setDragOver] = useState(false);
   const [justCompletedCount, setJustCompletedCount] = useState<number | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
   const queueRef = useRef<UploadQueueItem[]>([]);
   queueRef.current = queue;
   const startingRef = useRef<Set<string>>(new Set());
@@ -318,60 +314,22 @@ export function FileUpload({
     setQueue([]);
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOver(false);
-    const dropped = await filesFromDataTransfer(e.dataTransfer);
-    if (dropped.length > 0) addFilesToQueue(dropped);
-  };
 
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      addFilesToQueue(Array.from(e.target.files));
-      e.target.value = '';
-    }
-  };
 
   const activeOrQueued = queue.filter((item) => item.status === 'uploading' || item.status === 'queued');
   const completedCount = queue.filter((i) => i.status === 'completed').length;
 
   return (
     <div className="space-y-3">
-      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInput} />
-      <input ref={folderInputRef} type="file" {...({ webkitdirectory: '', directory: '' } as any)} multiple className="hidden" onChange={handleFileInput} />
-
-      {storageDisabled ? (
+      {storageDisabled && (
         <div className="alert alert-warning">
           <AlertCircle size={16} className="shrink-0 mt-px" />
           <span>Uploads are paused because the service storage limit was reached. Existing files can still be downloaded.</span>
         </div>
-      ) : (
-        <div
-          className={`dropzone ${dragOver ? 'is-over' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-        >
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="w-11 h-11 rounded-xl grid place-items-center bg-[var(--accent-soft)] text-[var(--accent)] shrink-0" aria-label="Choose files to upload">
-            <Upload size={19} />
-          </button>
-          <div className="flex-1 min-w-0">
-            <p className="text-[14.5px] font-medium">
-              <span className="hidden md:inline">Drop files here or </span>
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="text-[var(--accent)] font-semibold hover:underline underline-offset-2">
-                <span className="md:hidden">Choose files</span><span className="hidden md:inline">browse</span>
-              </button>
-              <span className="text-[var(--muted)] font-normal"> · </span>
-              <button type="button" onClick={() => folderInputRef.current?.click()} className="text-[var(--muted)] hover:text-[var(--fg)] hover:underline underline-offset-2">folder</button>
-            </p>
-            <p className="text-[12.5px] text-[var(--muted)] mt-0.5">Up to 1 GB per file · 2.5 GB per room</p>
-          </div>
-        </div>
       )}
 
       {queue.length > 0 && (
-        <div className="card p-3 animate-rise" aria-live="polite">
+        <div className="rounded-xl border border-[var(--line)] p-2.5 animate-rise" aria-live="polite">
           <div className="flex items-center justify-between gap-2 px-1 pb-2">
             <p className="text-[13px] font-medium">
               {activeOrQueued.length > 0 ? `Uploading ${completedCount + 1 > queue.length ? queue.length : completedCount + 1} of ${queue.length}` : `${completedCount} of ${queue.length} uploaded`}
