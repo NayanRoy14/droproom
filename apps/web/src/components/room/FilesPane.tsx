@@ -23,7 +23,7 @@ export function FilesPane({ hasFiles, disabled, onFiles, children, footer }: {
   };
 
   return (
-    <div className="max-w-[860px] mx-auto w-full px-4 sm:px-8 py-6 space-y-5">
+    <div className="w-full space-y-4">
       <input ref={fileInput} type="file" multiple className="hidden" onChange={pick} aria-hidden tabIndex={-1} />
       <input ref={folderInput} type="file" multiple className="hidden" onChange={pick} aria-hidden tabIndex={-1} {...({ webkitdirectory: '', directory: '' } as object)} />
 

@@ -27,9 +27,6 @@ export function ShareBar({ roomId, onCopy, onQr }: {
         <span className="mono text-[15px] font-semibold tracking-[0.14em] uppercase">{roomId}</span>
         {copied === 'code' ? <Check size={14} className="text-[var(--success)]" /> : <Copy size={13} className="text-[var(--faint)]" />}
       </button>
-      <label htmlFor="share-link" className="sr-only">Invite link</label>
-      <input id="share-link" readOnly value={link} onFocus={e => e.currentTarget.select()}
-        className="input h-9 w-[260px] lg:w-[320px] min-w-0 mono text-[13px] max-md:hidden" />
       <button type="button" onClick={() => copy('link')} className="btn btn-accent btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" aria-label="Copy link">
         {copied === 'link' ? <Check size={15} /> : <Copy size={15} />}<span className="max-sm:hidden">{copied === 'link' ? 'Copied' : 'Copy link'}</span>
       </button>
@@ -46,7 +43,8 @@ export function ShareBar({ roomId, onCopy, onQr }: {
 export function HostSettings({ room, now, onSettings }: { room: Room; now: number; onSettings: (s: Partial<RoomSettings>) => void }) {
   const pastDefault = now >= room.createdAt + MAX_ROOM_LIFETIME_MS;
   return (
-    <div className="shrink-0 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 border-b border-[var(--line)] text-[13.5px]" aria-label="Room settings" role="group">
+    <div className="shrink-0 border-b border-[var(--line)]">
+    <div className="room-col flex flex-wrap items-center gap-x-6 gap-y-2 py-2 text-[13.5px]" aria-label="Room settings" role="group">
       <label className="flex items-center gap-2.5 cursor-pointer">
         <button type="button" role="switch" id="setting-extended" aria-checked={!!room.extended} disabled={!!room.extended && pastDefault}
           onClick={() => onSettings({ extended: !room.extended })} className="switch" />
@@ -57,6 +55,7 @@ export function HostSettings({ room, now, onSettings }: { room: Room; now: numbe
           onClick={() => onSettings({ autoJoin: !room.autoJoin })} className="switch" />
         Anyone with the link can join
       </label>
+    </div>
     </div>
   );
 }

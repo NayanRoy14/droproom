@@ -28,7 +28,7 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
   }
 
   return (
-    <div className="p-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-[var(--line)]">
+    <div className="chat-compose py-3 pb-[max(12px,env(safe-area-inset-bottom))] border-t border-[var(--line)]">
       {replyingTo && (
         <div className="flex items-center gap-2 mb-2 pl-3 pr-1 py-1 rounded-lg bg-[var(--surface)] text-[13px] animate-rise">
           <span className="min-w-0 flex-1 truncate text-[var(--muted)]"><span className="text-[var(--fg)] font-medium">Replying to {replyingTo.name}</span> · {replyingTo.preview}</span>

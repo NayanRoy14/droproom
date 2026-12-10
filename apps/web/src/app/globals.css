@@ -173,14 +173,16 @@
   .reaction.is-mine { background: var(--accent-soft); border-color: var(--accent-line); color: var(--fg); }
 
   /* ── Files-first room ── */
-  .topbar { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  /* One centered column for every room row (header, settings, body). */
+  .room-col { width: 100%; max-width: 1000px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+  .topbar { height: 56px; display: flex; align-items: center; gap: 10px; }
   .dropzone {
     display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 14px; text-align: left;
     border: 1.5px dashed var(--line-strong); background: var(--panel); transition: border-color .15s, background-color .15s;
   }
   .dropzone:hover, .dropzone.is-over { border-color: var(--accent); background: var(--accent-soft); }
   .dropzone.is-empty { flex-direction: column; justify-content: center; text-align: center; padding: 48px 20px; gap: 10px; }
-  .chat-panel { width: 380px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+  .chat-panel { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--panel); }
   .tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface); }
   .tab { flex: 1; height: 32px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .tab[aria-selected="true"] { background: var(--panel); color: var(--fg); box-shadow: var(--shadow-sm); }
@@ -192,6 +194,8 @@
 
   /* ── Messages ── */
   .chat-column { width: 100%; max-width: 740px; margin: 0 auto; }
+  /* Inside the desktop card the chat needs its own side padding; on phones the page column provides it. */
+  .chat-panel .chat-scroll, .chat-panel .chat-compose { padding-left: 14px; padding-right: 14px; }
   .chat-panel .msg-them .msg-text, .chat-panel .msg-me .msg-text { font-size: 14.5px; }
   .msg-them .msg-text { font-size: 15.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
   .msg-me .msg-text {

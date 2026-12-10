@@ -382,7 +382,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   );
 
   const filesPane = (
-    <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
+    <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto py-4 ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
       <FilesPane hasFiles={files.length > 0} disabled={storageDisabled} onFiles={attachFiles}
         footer={files.length > 0 ? <p className="px-1 text-[12px] text-[var(--faint)] mono">{files.length} {files.length === 1 ? 'file' : 'files'} · {formatBytes(totalBytes, 1)} of 2.5 GB</p> : null}>
         <FileUpload
@@ -423,7 +423,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden">
-      <header className="topbar gap-2 sm:gap-3" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="shrink-0 border-b border-[var(--line)]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+       <div className="room-col topbar gap-2 sm:gap-3">
         <a href="/" className="flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-lg:hidden">DropXYZ</span></a>
         <span className="h-6 w-px bg-[var(--line)] max-sm:hidden" aria-hidden />
         <ShareBar roomId={normalizedId} onCopy={copyText} onQr={() => setShowInvite(true)} />
@@ -433,6 +434,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         {isAdmin
           ? <button type="button" className="btn btn-danger-ghost btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" onClick={() => setShowEnd(true)} aria-label="End room"><LogOut size={15} /><span className="max-sm:hidden">End room</span></button>
           : <button type="button" className="btn btn-ghost btn-sm h-9 shrink-0 max-sm:w-9 max-sm:px-0" onClick={() => router.push('/')} aria-label="Leave room"><LogOut size={15} /><span className="max-sm:hidden">Leave</span></button>}
+       </div>
       </header>
       {isAdmin && <HostSettings room={room} now={now} onSettings={updateSettings} />}
 
@@ -447,17 +449,19 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         </div>
       )}
       {pendingReq && (
-        <div role="alertdialog" aria-labelledby="join-req-title" className="shrink-0 flex items-center gap-3 px-4 py-2 border-b border-[var(--line)] bg-[var(--accent-soft)] animate-rise">
+        <div role="alertdialog" aria-labelledby="join-req-title" className="shrink-0 border-b border-[var(--line)] bg-[var(--accent-soft)] animate-rise">
+         <div className="room-col flex items-center gap-3 py-2">
           <p id="join-req-title" className="min-w-0 flex-1 text-[14px] truncate">
             <span className="font-medium">{pendingReq.displayName}</span> wants to join{joinRequests.length > 1 ? ` · ${joinRequests.length - 1} more waiting` : ''}
           </p>
           <button type="button" onClick={() => rejectJoin(pendingReq.id)} className="btn btn-ghost btn-sm"><X size={15} /> Decline</button>
           <button type="button" onClick={() => approveJoin(pendingReq.id)} className="btn btn-accent btn-sm"><Check size={15} /> Admit</button>
+         </div>
         </div>
       )}
 
       {!isWide && (
-        <div className="shrink-0 px-4 pt-3">
+        <div className="shrink-0 room-col pt-3">
           <div className="tabs" role="tablist" aria-label="Room">
             <button type="button" role="tab" className="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>
               <FolderOpen size={15} /> Files {uploads?.active ? <span className="spinner w-3 h-3 text-[var(--accent)]" aria-label="Uploading" /> : <span className="tab-count">{files.length}</span>}
@@ -472,10 +476,10 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex">
+      <div className="flex-1 min-h-0 room-col flex gap-5">
         {filesPane}
         {isWide ? (
-          <aside className="chat-panel" aria-label="People and chat">
+          <aside className="chat-panel my-4" aria-label="People and chat">
             <div className="shrink-0 max-h-[38%] overflow-y-auto p-4 border-b border-[var(--line)]">{peopleList}</div>
             <h2 className="shrink-0 px-4 pt-3 text-[13px] font-semibold">Chat</h2>
             <section aria-label="Chat" className="flex-1 min-h-0 flex flex-col">{chat}</section>
@@ -483,7 +487,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         ) : (
           <>
             <section aria-label="Chat" className={`flex-1 min-h-0 flex flex-col ${tab === 'chat' ? '' : 'hidden'}`}>{chat}</section>
-            <section aria-label="People" className={`flex-1 min-h-0 overflow-y-auto p-4 ${tab === 'people' ? '' : 'hidden'}`}>{peopleList}</section>
+            <section aria-label="People" tabIndex={0} className={`flex-1 min-h-0 overflow-y-auto py-4 ${tab === 'people' ? '' : 'hidden'}`}>{peopleList}</section>
           </>
         )}
       </div>
