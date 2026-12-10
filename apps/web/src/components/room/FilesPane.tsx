@@ -24,8 +24,8 @@ export function FilesPane({ hasFiles, disabled, onFiles, children, footer }: {
 
   return (
     <div className="w-full space-y-4">
-      <input ref={fileInput} type="file" multiple className="hidden" onChange={pick} aria-hidden tabIndex={-1} />
-      <input ref={folderInput} type="file" multiple className="hidden" onChange={pick} aria-hidden tabIndex={-1} {...({ webkitdirectory: '', directory: '' } as object)} />
+      <input ref={fileInput} type="file" multiple hidden onChange={pick} aria-hidden tabIndex={-1} />
+      <input ref={folderInput} type="file" multiple hidden onChange={pick} aria-hidden tabIndex={-1} {...({ webkitdirectory: '', directory: '' } as object)} />
 
       {!disabled && (
         <div
