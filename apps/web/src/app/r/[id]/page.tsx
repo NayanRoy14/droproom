@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  X, Check, Upload, WifiOff, Clock, Ban, DoorClosed, Share2, LogOut, FolderOpen, MessageSquare,
+  X, Check, Upload, WifiOff, Clock, Ban, DoorClosed, LogOut, FolderOpen, MessageSquare, Users,
 } from 'lucide-react';
 import type { ChatMessage, ChatReference, FileMetadata, StorageStats } from '@droproom/shared';
 import { MAX_ROOM_LIFETIME_MS } from '@droproom/shared';
@@ -20,7 +20,8 @@ import { Modal, StatusScreen, useToasts } from '@/components/ui';
 import { FileList } from '@/components/room/FileList';
 import { MessageList } from '@/components/room/MessageList';
 import { FilesPane } from '@/components/room/FilesPane';
-import { PeopleMenu, HostMenu } from '@/components/room/RoomMenus';
+import { ShareCard } from '@/components/room/ShareCard';
+import { PeopleList } from '@/components/room/PeopleList';
 import { upsertRecentRoom, removeRecentRoom } from '@/lib/recentRooms';
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(m => m.QRCodeModal), { ssr: false });
@@ -87,7 +88,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const { push: pushToast, view: toastView } = useToasts();
   const [displayName, setDisplayName] = useState('');
   const [hasRequested, setHasRequested] = useState(false);
-  const [tab, setTab] = useState<'files' | 'chat'>('files');
+  const [tab, setTab] = useState<'files' | 'chat' | 'people'>('files');
   const [seenCount, setSeenCount] = useState<number | null>(null);
   const [isWide, setIsWide] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
@@ -107,7 +108,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const prevJoinCount = useRef(0);
 
   // Phones show one pane at a time (Files / Chat); wide screens show both.
-  const setView = setTab;
+  const setView = useCallback((v: 'files' | 'chat') => setTab(v), []);
 
   // Layout: side-by-side on large screens, tabs below that.
   useEffect(() => {
@@ -375,13 +376,16 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const memberCount = participants.length;
   const remainingText = formatRemaining(remaining);
 
-  const people = (
-    <PeopleMenu participants={participants} joinRequests={joinRequests} isAdmin={isAdmin} sessionId={sessionId}
+  const peopleList = (
+    <PeopleList participants={participants} joinRequests={joinRequests} isAdmin={isAdmin} sessionId={sessionId}
       onApprove={approveJoin} onReject={rejectJoin} onRemove={removeParticipant} />
   );
 
   const filesPane = (
     <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
+      <div className="max-w-[860px] mx-auto w-full px-4 sm:px-8 pt-5">
+        <ShareCard room={room} roomId={normalizedId} isAdmin={isAdmin} now={now} onCopy={copyText} onQr={() => setShowInvite(true)} onSettings={updateSettings} />
+      </div>
       <FilesPane hasFiles={files.length > 0} disabled={storageDisabled} onFiles={attachFiles}
         footer={files.length > 0 ? <p className="px-1 text-[12px] text-[var(--faint)] mono">{files.length} {files.length === 1 ? 'file' : 'files'} · {formatBytes(totalBytes, 1)} of 2.5 GB</p> : null}>
         <FileUpload
@@ -402,9 +406,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     </section>
   );
 
-  const chatPane = (
-    <section aria-label="Chat" className={`${isWide ? 'chat-panel' : 'flex-1 min-h-0 flex flex-col'} ${!isWide && tab !== 'chat' ? 'hidden' : ''}`}>
-      {isWide && <h2 className="h-11 shrink-0 flex items-center px-4 text-[13px] font-semibold border-b border-[var(--line)]">Chat</h2>}
+  const chat = (
+    <>
       <MessageList
         messages={messages}
         sessionId={sessionId}
@@ -418,24 +421,21 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         onJumpTo={jumpTo}
       />
       <ChatComposer draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage} />
-    </section>
+    </>
   );
 
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden">
-      <header className="topbar pt-[env(safe-area-inset-top)] box-content">
+      <header className="topbar" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <a href="/" className="flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-sm:hidden">DropXYZ</span></a>
-        <span className="text-[var(--line-strong)] max-sm:hidden" aria-hidden>/</span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="font-semibold truncate">Room <span className="mono uppercase">{normalizedId}</span>
-            {room.autoJoin && <span className="badge ml-2 max-sm:hidden">Open</span>}</p>
-          <p className={`text-[12.5px] ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`}>{formatRemainingShort(remaining)}</p>
-        </div>
-        {people}
+        <span className="text-[var(--line-strong)]" aria-hidden>/</span>
+        <p className="min-w-0 flex-1 flex items-center gap-2 font-semibold">
+          <span className="truncate">Room <span className="mono uppercase">{normalizedId}</span></span>
+          <span className={`badge font-normal ${remaining < 10 * 60_000 ? '!text-[var(--warning)]' : ''}`}><Clock size={12} className="mr-1" />{formatRemainingShort(remaining)}</span>
+        </p>
         {isAdmin
-          ? <HostMenu room={room} now={now} onSettings={updateSettings} onEnd={() => setShowEnd(true)} />
-          : <button type="button" className="icon-btn" onClick={() => router.push('/')} aria-label="Leave room" title="Leave room"><LogOut size={17} /></button>}
-        <button type="button" onClick={() => setShowInvite(true)} className="btn btn-accent btn-sm" aria-label="Share room"><Share2 size={15} /><span className="max-sm:hidden">Share</span></button>
+          ? <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => setShowEnd(true)}><LogOut size={15} /><span className="max-sm:hidden">End room</span><span className="sm:hidden">End</span></button>
+          : <button type="button" className="btn btn-ghost btn-sm" onClick={() => router.push('/')}><LogOut size={15} /> Leave</button>}
       </header>
 
       {reconnecting && (
@@ -461,15 +461,33 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       {!isWide && (
         <div className="shrink-0 px-4 pt-3">
           <div className="tabs" role="tablist" aria-label="Room">
-            <button type="button" role="tab" className="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}><FolderOpen size={15} /> Files {uploads?.active ? <span className="spinner w-3 h-3 text-[var(--accent)]" aria-label="Uploading" /> : <span className="tab-count">{files.length}</span>}</button>
-            <button type="button" role="tab" className="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}><MessageSquare size={15} /> Chat <span className={`tab-count ${unread ? 'is-unread' : ''}`}>{unread || messages.length}</span></button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>
+              <FolderOpen size={15} /> Files {uploads?.active ? <span className="spinner w-3 h-3 text-[var(--accent)]" aria-label="Uploading" /> : <span className="tab-count">{files.length}</span>}
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}>
+              <MessageSquare size={15} /> Chat <span className={`tab-count ${unread ? 'is-unread' : ''}`}>{unread || messages.length}</span>
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === 'people'} onClick={() => setTab('people')}>
+              <Users size={15} /> People <span className={`tab-count ${isAdmin && joinRequests.length ? 'is-unread' : ''}`}>{isAdmin && joinRequests.length ? joinRequests.length : onlineCount}</span>
+            </button>
           </div>
         </div>
       )}
 
       <div className="flex-1 min-h-0 flex">
         {filesPane}
-        {chatPane}
+        {isWide ? (
+          <aside className="chat-panel" aria-label="People and chat">
+            <div className="shrink-0 max-h-[38%] overflow-y-auto p-4 border-b border-[var(--line)]">{peopleList}</div>
+            <h2 className="shrink-0 px-4 pt-3 text-[13px] font-semibold">Chat</h2>
+            <section aria-label="Chat" className="flex-1 min-h-0 flex flex-col">{chat}</section>
+          </aside>
+        ) : (
+          <>
+            <section aria-label="Chat" className={`flex-1 min-h-0 flex flex-col ${tab === 'chat' ? '' : 'hidden'}`}>{chat}</section>
+            <section aria-label="People" className={`flex-1 min-h-0 overflow-y-auto p-4 ${tab === 'people' ? '' : 'hidden'}`}>{peopleList}</section>
+          </>
+        )}
       </div>
 
       <Modal open={showEnd} onClose={closeEnd} title="End this room?" labelledBy="end-title" maxWidth={380}>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Moon, Sun, Upload } from 'lucide-react';
+import { AlertCircle, Moon, Sun, Upload, Plus, Radio, ArrowRight } from 'lucide-react';
 import { DropLogo } from '@/components/DropLogo';
 import { filesFromDataTransfer } from '@/lib/dropFiles';
 import { useCreateRoom } from '@/lib/useCreateRoom';
@@ -28,11 +28,6 @@ function useDarkMode() {
     setDark(!dark);
   };
   return { dark, toggle };
-}
-
-function left(ms: number) {
-  const m = Math.max(0, Math.ceil(ms / 60_000));
-  return m < 60 ? `${m}m left` : `${Math.floor(m / 60)}h ${m % 60}m left`;
 }
 
 export default function Home() {
@@ -80,92 +75,62 @@ export default function Home() {
   const join = (e: React.FormEvent) => {
     e.preventDefault();
     const id = parseRoomCode(code);
-    if (!id) { setCodeError('Codes are 4 letters or numbers — or paste the invite link.'); return; }
+    if (!id) { setCodeError('Enter a 4-character code or an invite link.'); return; }
     router.push(`/r/${id}`);
   };
 
   return (
-    <div className={`min-h-[100dvh] flex flex-col transition-colors ${over ? 'bg-[var(--accent-soft)]' : ''}`}>
-      <header className="w-full max-w-[1040px] mx-auto min-h-16 flex items-center justify-between px-5 sm:px-8" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="min-h-[100dvh] flex flex-col">
+      <header className="w-full max-w-[720px] mx-auto min-h-16 flex items-center justify-between px-5" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <span className="flex items-center gap-2 font-semibold"><DropLogo size={20} /> DropXYZ</span>
         <button type="button" className="icon-btn" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>{dark ? <Sun size={17} /> : <Moon size={17} />}</button>
       </header>
 
-      <main className="flex-1 w-full max-w-[1040px] mx-auto px-5 sm:px-8">
-        <section className="pt-10 sm:pt-20 pb-14 max-w-[680px]">
-          <p className="eyebrow">File sharing · no account needed</p>
-          <h1 className="serif mt-3 text-[40px] sm:text-[56px] leading-[1.05]">
-            {over ? 'Let go to share these files.' : <>Share files with anyone,<br className="max-sm:hidden" /> then let them disappear.</>}
-          </h1>
-          <p className="mt-5 text-[17px] leading-relaxed text-[var(--muted)] max-w-[52ch]">
-            Open a room, add your files and send the link. People download on any device, no sign-up. The room and everything in it is deleted after two hours.
-          </p>
+      <main className="flex-1 w-full max-w-[720px] mx-auto px-5 flex flex-col justify-center pb-16">
+        <h1 className="serif text-center text-[36px] sm:text-[48px] leading-[1.1]">Share files. <span className="whitespace-nowrap">No sign‑up.</span></h1>
+        <p className="mt-2 text-center text-[15.5px] text-[var(--muted)]">Rooms delete themselves after two hours.</p>
 
-          <input ref={fileInput} type="file" multiple className="hidden" onChange={e => {
-            const files = Array.from(e.target.files || []);
-            e.target.value = '';
-            if (files.length) createRoom(files);
-          }} />
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <button type="button" className="btn btn-accent btn-lg" onClick={() => fileInput.current?.click()} disabled={creating}>
-              {creating ? <><span className="spinner" /> Opening room…</> : <><Upload size={17} /> Choose files</>}
-            </button>
-            <span className="text-[14px] text-[var(--muted)]">
-              <span className="max-sm:hidden">or drop them anywhere on this page · </span>
-              <button type="button" className="text-[var(--fg)] underline underline-offset-4 decoration-[var(--line-strong)] hover:decoration-[var(--fg)]" onClick={() => createRoom()} disabled={creating}>create an empty room</button>
-            </span>
-          </div>
-          {error && (
-            <div role="alert" className="alert alert-danger mt-5 max-w-[520px]">
-              <AlertCircle size={16} className="shrink-0 mt-px" /><span className="flex-1">{error}</span>
-              <button type="button" className="underline" onClick={clearError}>Dismiss</button>
-            </div>
-          )}
+        <input ref={fileInput} type="file" multiple className="hidden" onChange={e => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';
+          if (files.length) createRoom(files);
+        }} />
+        <button type="button" onClick={() => fileInput.current?.click()} disabled={creating}
+          className={`dropzone is-empty mt-8 ${over ? 'is-over' : ''}`} aria-describedby="drop-hint">
+          <span className="grid place-items-center w-12 h-12 rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
+            {creating ? <span className="spinner w-5 h-5" /> : <Upload size={21} />}
+          </span>
+          <span className="text-[17px] font-medium">{creating ? 'Opening your room…' : over ? 'Let go to share' : 'Choose files'}</span>
+          <span id="drop-hint" className="text-[13.5px] text-[var(--muted)]"><span className="max-sm:hidden">or drop them here · </span>up to 1 GB each</span>
+        </button>
 
-          <form onSubmit={join} className="mt-10 pt-6 border-t border-[var(--line)] max-w-[520px]">
-            <label htmlFor="home-code" className="text-[14px] font-medium">Have a code?</label>
-            <div className="mt-2 flex gap-2">
-              <input id="home-code" className="input h-10 max-w-[260px] mono" placeholder="e.g. 7GLK or a link" autoComplete="off" spellCheck={false}
-                value={code} aria-invalid={!!codeError} aria-describedby={codeError ? 'home-code-error' : undefined}
-                onChange={e => { setCode(e.target.value); setCodeError(''); }} />
-              <button type="submit" className="btn btn-secondary h-10" disabled={!code.trim()}>Join</button>
-              <button type="button" className="btn btn-ghost h-10 max-sm:hidden" onClick={() => setNearby(true)}>Rooms nearby</button>
-            </div>
-            {codeError && <p id="home-code-error" role="alert" className="mt-2 text-[13px] text-[var(--danger)]">{codeError}</p>}
-            <button type="button" className="sm:hidden mt-2 text-[13.5px] text-[var(--muted)] underline underline-offset-4" onClick={() => setNearby(true)}>Find rooms nearby</button>
+        <div className="mt-4 flex flex-col sm:flex-row gap-2">
+          <button type="button" className="btn btn-secondary h-11" onClick={() => createRoom()} disabled={creating}><Plus size={16} /> Empty room</button>
+          <form onSubmit={join} className="flex-1 flex gap-2">
+            <label htmlFor="home-code" className="sr-only">Room code or invite link</label>
+            <input id="home-code" className="input h-11 min-w-0" placeholder="Room code or link" autoComplete="off" spellCheck={false}
+              value={code} aria-invalid={!!codeError} aria-describedby={codeError ? 'home-code-error' : undefined}
+              onChange={e => { setCode(e.target.value); setCodeError(''); }} />
+            <button type="submit" className="btn btn-secondary h-11 w-11 px-0 shrink-0" disabled={!code.trim()} aria-label="Join room"><ArrowRight size={17} /></button>
           </form>
+          <button type="button" className="btn btn-secondary h-11" onClick={() => setNearby(true)}><Radio size={16} /> Nearby</button>
+        </div>
+        {codeError && <p id="home-code-error" role="alert" className="mt-2 text-[13px] text-[var(--danger)]">{codeError}</p>}
+        {error && (
+          <div role="alert" className="alert alert-danger mt-4">
+            <AlertCircle size={16} className="shrink-0 mt-px" /><span className="flex-1">{error}</span>
+            <button type="button" className="underline" onClick={clearError}>Dismiss</button>
+          </div>
+        )}
 
-          {recent.length > 0 && (
-            <div className="mt-10">
-              <h2 className="text-[14px] font-medium">Your rooms</h2>
-              <ul className="mt-2 -mx-2">
-                {recent.slice(0, 5).map(r => (
-                  <li key={r.id}>
-                    <a href={`/r/${r.id}`} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-[var(--hover)] text-[14px]">
-                      <span className="mono uppercase font-medium">{r.id}</span>
-                      <span className="text-[var(--muted)]">{r.isHost ? 'You host' : 'Joined'}</span>
-                      <span className="ml-auto text-[13px] text-[var(--muted)]">{left(r.expiresAt - Date.now())}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <section aria-label="How it works" className="grid sm:grid-cols-3 gap-6 sm:gap-10 py-10 border-t border-[var(--line)]">
-          {[
-            ['Open a room', 'Choose files or drop them here. A room opens and they start uploading.'],
-            ['Share the link', 'Send the link, show the QR code, or read out the 4-character code.'],
-            ['It disappears', 'After two hours (or 24 if you extend it) the room and its files are deleted.'],
-          ].map(([t, d], i) => (
-            <div key={t}>
-              <p className="mono text-[12px] text-[var(--faint)]">0{i + 1}</p>
-              <p className="mt-1.5 font-medium">{t}</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-[var(--muted)]">{d}</p>
-            </div>
-          ))}
-        </section>
+        {recent.length > 0 && (
+          <nav aria-label="Your rooms" className="mt-6 flex flex-wrap items-center gap-2">
+            <span className="text-[13px] text-[var(--muted)] mr-1">Your rooms</span>
+            {recent.slice(0, 6).map(r => (
+              <a key={r.id} href={`/r/${r.id}`} className="btn btn-ghost btn-sm border border-[var(--line)] mono uppercase">{r.id}</a>
+            ))}
+          </nav>
+        )}
       </main>
 
       {nearby && <LocalRoomsModal isOpen={nearby} onClose={() => setNearby(false)} onJoinRoom={id => router.push(`/r/${id}`)} onCreateRoom={() => createRoom()} />}
