@@ -186,16 +186,25 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     focusComposer();
   }, [focusComposer]);
 
+  // Files attached from the chat composer join the same upload queue; they show
+  // up in the chat timeline once shared.
+  const attachFiles = useCallback((picked: File[]) => {
+    setDroppedFiles(picked);
+    pushToast(picked.length === 1 ? `Uploading ${picked[0].name}…` : `Uploading ${picked.length} files…`);
+  }, [pushToast]);
+
   const jumpTo = useCallback((type: 'message' | 'file', id: string) => {
-    if (type === 'file') setView('files');
+    // A file appears in the chat timeline too; use that copy when chat is showing.
+    const inChat = type === 'file' && chatVisible && !isWide ? document.getElementById(`chat-file-${id}`) : null;
+    if (type === 'file' && !inChat) setView('files');
     requestAnimationFrame(() => {
-      const el = document.getElementById(`item-${id}`);
+      const el = inChat || document.getElementById(`item-${id}`);
       if (!el) { pushToast(type === 'file' ? 'That file is no longer in the room.' : 'That message was deleted.'); return; }
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setHighlightedId(id);
       setTimeout(() => setHighlightedId(null), 1500);
     });
-  }, [pushToast]);
+  }, [pushToast, chatVisible, isWide]);
 
   const copyText = useCallback(async (text: string) => {
     try { await navigator.clipboard.writeText(text); return true; }
@@ -373,18 +382,27 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     <section aria-label="Chat" className={`min-h-0 flex-col bg-[var(--bg)] lg:border-l lg:border-[var(--line)] ${isWide || view === 'chat' ? 'flex' : 'hidden'} lg:flex`}>
       <MessageList
         messages={messages}
+        files={files}
         sessionId={sessionId}
         isAdmin={isAdmin}
         now={now}
         highlightedId={highlightedId}
+        downloadingId={downloadingId}
         onReply={handleReply}
+        onMentionFile={handleMention}
         onReact={reactMessage}
+        onReactFile={reactFile}
         onDelete={deleteMessage}
+        onDownload={handleDownload}
         onCopy={copyText}
         onJumpTo={jumpTo}
         visible={chatVisible}
       />
-      <ChatComposer draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage} />
+      <ChatComposer
+        draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo}
+        onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage}
+        onAttach={attachFiles} attachDisabled={storageDisabled}
+      />
     </section>
   );
 

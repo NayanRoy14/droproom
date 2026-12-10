@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
-import { FileText, Reply, Send, Smile, X } from 'lucide-react';
+import { FileText, Paperclip, Reply, Send, Smile, X } from 'lucide-react';
 import { CHAT_MESSAGE_LIMIT, type ChatReference } from '@droproom/shared';
 
 const EMOJI_CATEGORIES = [
@@ -69,9 +69,13 @@ interface ComposerProps {
   replyingTo: ChatReference | null;
   onCancelReply: () => void;
   onSend: (text: string, reply?: ChatReference) => boolean;
+  /** Share files from the composer (paperclip). Omit to hide the button. */
+  onAttach?: (files: File[]) => void;
+  attachDisabled?: boolean;
 }
 
-export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, onSend }: ComposerProps) {
+export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, onSend, onAttach, attachDisabled }: ComposerProps) {
+  const attachInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(draft.current);
   const [sendError, setSendError] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -176,6 +180,20 @@ export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, o
             </div>
           )}
         </div>
+
+        {onAttach && (
+          <>
+            <input ref={attachInput} type="file" multiple className="hidden" onChange={e => {
+              const picked = Array.from(e.target.files || []);
+              e.target.value = '';
+              if (picked.length) onAttach(picked);
+            }} />
+            <button type="button" className="icon-btn -ml-1" onClick={() => attachInput.current?.click()} disabled={attachDisabled}
+              aria-label="Attach files" title={attachDisabled ? 'Uploads are paused' : 'Attach files'}>
+              <Paperclip size={18} />
+            </button>
+          </>
+        )}
 
         <textarea
           ref={chatInputRef}
