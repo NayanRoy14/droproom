@@ -382,7 +382,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   );
 
   const filesPane = (
-    <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto py-4 ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
+    <section aria-label="Files" className={`flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden py-4 ${!isWide && tab !== 'files' ? 'hidden' : ''}`}>
       <FilesPane hasFiles={files.length > 0} disabled={storageDisabled} onFiles={attachFiles}
         footer={files.length > 0 ? <p className="px-1 text-[12px] text-[var(--faint)] mono">{files.length} {files.length === 1 ? 'file' : 'files'} · {formatBytes(totalBytes, 1)} of 2.5 GB</p> : null}>
         <FileUpload

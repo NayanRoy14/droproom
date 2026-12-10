@@ -31,7 +31,7 @@ export function PeopleList({ participants, joinRequests, isAdmin, sessionId, onA
           ))}
         </ul>
       )}
-      <ul className="-mx-1">
+      <ul>
         {sorted.map(m => {
           const isHost = m.id === 'host';
           const isMe = isAdmin ? isHost : m.id === sessionId;

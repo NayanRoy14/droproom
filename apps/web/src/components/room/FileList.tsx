@@ -37,10 +37,10 @@ export const FileList = memo(function FileList({ files, sessionId, isAdmin, high
     return () => clearTimeout(t);
   }, [confirm]);
 
-  if (files.length === 0) return <p className="text-[13.5px] text-[var(--faint)] px-1">No files yet. Add some with the + button in the message box, or drop them anywhere.</p>;
+  if (files.length === 0) return <p className="text-[13.5px] text-[var(--faint)] px-1">No files yet. Drop files above or choose them.</p>;
 
   return (
-    <ul className="-mx-1.5">
+    <ul>
       {files.map(file => {
         const name = file.originalName.split('/').pop() || file.originalName;
         const canDelete = isAdmin || file.uploaderId === sessionId;
