@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MutableRefObject, type RefObject } from 'react';
+import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
 import { ArrowUp, X } from 'lucide-react';
 import { CHAT_MESSAGE_LIMIT, type ChatReference } from '@droproom/shared';
 
@@ -10,18 +10,21 @@ interface ComposerProps {
   replyingTo: ChatReference | null;
   onCancelReply: () => void;
   onSend: (text: string, reply?: ChatReference) => boolean;
+  connected: boolean;
 }
 
-export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, onSend }: ComposerProps) {
+export function ChatComposer({ draft, chatInputRef, replyingTo, onCancelReply, onSend, connected }: ComposerProps) {
   const [text, setText] = useState(draft.current);
   const [sendError, setSendError] = useState('');
   const overLimit = text.length > CHAT_MESSAGE_LIMIT;
   const canSend = Boolean(text.trim()) && !overLimit;
   const update = (v: string) => { draft.current = v; setText(v); setSendError(''); };
+  // The "not sent" note only applies while offline; clear it once the room is back.
+  useEffect(() => { if (connected) setSendError(''); }, [connected]);
 
   function submit() {
     if (!canSend) return;
-    if (!onSend(text, replyingTo || undefined)) { setSendError('Reconnecting — your message is kept. Try again in a moment.'); return; }
+    if (!onSend(text, replyingTo || undefined)) { setSendError('Not sent — you’re offline. Your message is kept; send it again once you’re back.'); return; }
     update('');
     onCancelReply();
     chatInputRef.current?.focus();

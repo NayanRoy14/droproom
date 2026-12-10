@@ -417,7 +417,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         onCopy={copyText}
         onJumpTo={jumpTo}
       />
-      <ChatComposer draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage} />
+      <ChatComposer draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo} onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage} connected={status === 'connected'} />
     </>
   );
 

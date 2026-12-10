@@ -78,6 +78,8 @@ export class RoomDurableObject extends DurableObject {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.env = env;
+    // Client heartbeats are answered by the runtime without waking the object.
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"PING"}', '{"type":"PONG"}'));
 
     // Initialize SQLite tables if they don't exist
     this.ctx.storage.sql.exec(`

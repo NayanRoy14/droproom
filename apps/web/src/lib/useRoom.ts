@@ -33,6 +33,8 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
   const isEndedRef = useRef(false);
   const isRejectedRef = useRef(false);
   const reconnectTimerRef = useRef<any>(null);
+  const lastSeenRef = useRef(0);
+  const connectStartedRef = useRef(0);
 
   const connect = useCallback(() => {
     if (isEndedRef.current || isRejectedRef.current) return;
@@ -64,16 +66,19 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
     
     const socket = new WebSocket(url.toString());
     ws.current = socket;
+    connectStartedRef.current = Date.now();
     
     socket.onopen = () => {
       if (isEndedRef.current || isRejectedRef.current) {
         socket.close();
         return;
       }
+      lastSeenRef.current = Date.now();
       setStatus('connected');
     };
     
     socket.onmessage = (event) => {
+      lastSeenRef.current = Date.now();
       try {
         const data = JSON.parse(event.data) as ServerEvent;
         
@@ -225,6 +230,50 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
         ws.current.onclose = null;
         ws.current.close();
       }
+    };
+  }, [connect]);
+
+  // Detect connections that died silently (Wi-Fi drop, network switch, phone asleep):
+  // heartbeat while open, react to the browser going offline/online, and re-check when
+  // the tab becomes visible again. A dead socket is dropped and reopened right away.
+  useEffect(() => {
+    const reopen = (delay: number) => {
+      if (isEndedRef.current || isRejectedRef.current) return;
+      const s = ws.current;
+      if (s) { s.onclose = null; s.onmessage = null; try { s.close(); } catch {} }
+      ws.current = null;
+      setStatus('disconnected');
+      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = setTimeout(connect, delay);
+    };
+    const probe = () => {
+      const s = ws.current;
+      if (!s || s.readyState !== WebSocket.OPEN) { if (s?.readyState !== WebSocket.CONNECTING) reopen(0); return; }
+      const sentAt = Date.now();
+      try { s.send('{"type":"PING"}'); } catch { reopen(0); return; }
+      setTimeout(() => { if (ws.current === s && lastSeenRef.current < sentAt) reopen(0); }, 6000);
+    };
+    const beat = setInterval(() => {
+      const s = ws.current;
+      if (s && s.readyState === WebSocket.OPEN && document.visibilityState === 'visible') probe();
+    }, 25_000);
+    const onOffline = () => reopen(2000);
+    const onOnline = () => { if (ws.current?.readyState !== WebSocket.OPEN) reopen(0); else probe(); };
+    // A socket stuck "connecting" (seen on flaky mobile networks) is retried.
+    const stuck = setInterval(() => {
+      const s = ws.current;
+      if (s && s.readyState === WebSocket.CONNECTING && Date.now() - connectStartedRef.current > 10_000) reopen(0);
+    }, 3000);
+    const onVisible = () => { if (document.visibilityState === 'visible') probe(); };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(beat);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+      clearInterval(stuck);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [connect]);
 
