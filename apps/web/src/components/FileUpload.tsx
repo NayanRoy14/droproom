@@ -21,6 +21,16 @@ export interface UploadQueueItem {
   xhr?: XMLHttpRequest;
 }
 
+export interface UploadSummary {
+  /** Files still uploading or waiting. */
+  active: number;
+  /** Files in the current batch (excluding removed ones). */
+  total: number;
+  /** Overall progress of the batch, 0–100, weighted by size. */
+  percent: number;
+  failed: number;
+}
+
 interface FileUploadProps {
   roomId: string;
   sessionId: string;
@@ -29,6 +39,8 @@ interface FileUploadProps {
   onClearExternalFiles?: () => void;
   existingTotalBytes?: number;
   storageDisabled?: boolean;
+  /** Reports batch progress so other views (e.g. the chat) can show it. */
+  onProgress?: (summary: UploadSummary | null) => void;
 }
 
 export function FileUpload({ 
@@ -39,8 +51,21 @@ export function FileUpload({
   onClearExternalFiles,
   existingTotalBytes = 0,
   storageDisabled = false,
+  onProgress,
 }: FileUploadProps) {
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
+
+  useEffect(() => {
+    if (!onProgress) return;
+    const live = queue.filter(i => i.status !== 'cancelled');
+    if (!live.length) { onProgress(null); return; }
+    const active = live.filter(i => i.status === 'uploading' || i.status === 'queued').length;
+    const failed = live.filter(i => i.status === 'error').length;
+    const counted = live.filter(i => i.status !== 'error');
+    const bytes = counted.reduce((a, i) => a + i.size, 0);
+    const done = counted.reduce((a, i) => a + i.size * (i.status === 'completed' ? 1 : i.progress / 100), 0);
+    onProgress({ active, total: live.length, failed, percent: bytes ? Math.round((done / bytes) * 100) : 100 });
+  }, [queue, onProgress]);
   const [dragOver, setDragOver] = useState(false);
   const [justCompletedCount, setJustCompletedCount] = useState<number | null>(null);
 

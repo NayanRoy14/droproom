@@ -4,7 +4,8 @@ import { formatBytes } from './utils.ts';
 
 describe('formatBytes', () => {
   it('formats 0 bytes correctly', () => {
-    assert.equal(formatBytes(0), '0 Bytes');
+    assert.equal(formatBytes(0), '0 B');
+    assert.equal(formatBytes(70), '70 B');
   });
 
   it('formats KB correctly', () => {

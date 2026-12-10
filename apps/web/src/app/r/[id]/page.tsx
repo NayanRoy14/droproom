@@ -13,7 +13,7 @@ import { API_URL } from '@/lib/config';
 import { formatBytes } from '@/lib/utils';
 import { filesFromDataTransfer } from '@/lib/dropFiles';
 import { ChatComposer } from '@/components/ChatComposer';
-import { FileUpload } from '@/components/FileUpload';
+import { FileUpload, type UploadSummary } from '@/components/FileUpload';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DropLogo } from '@/components/DropLogo';
 import { Modal, StatusScreen, useToasts } from '@/components/ui';
@@ -86,6 +86,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [showEnd, setShowEnd] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [uploads, setUploads] = useState<UploadSummary | null>(null);
   const [joinFormFallback, setJoinFormFallback] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatReference | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -188,10 +189,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   // Files attached from the chat composer join the same upload queue; they show
   // up in the chat timeline once shared.
-  const attachFiles = useCallback((picked: File[]) => {
-    setDroppedFiles(picked);
-    pushToast(picked.length === 1 ? `Uploading ${picked[0].name}…` : `Uploading ${picked.length} files…`);
-  }, [pushToast]);
+  const attachFiles = useCallback((picked: File[]) => setDroppedFiles(picked), []);
 
   const jumpTo = useCallback((type: 'message' | 'file', id: string) => {
     // A file appears in the chat timeline too; use that copy when chat is showing.
@@ -363,6 +361,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           onClearExternalFiles={() => setDroppedFiles(null)}
           existingTotalBytes={totalBytes}
           storageDisabled={storageDisabled}
+          onProgress={setUploads}
         />
         {files.length > 0 && (
           <div className="flex items-baseline justify-between px-1">
@@ -405,6 +404,23 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         onJumpTo={jumpTo}
         visible={chatVisible}
       />
+      {uploads && (uploads.active > 0 || uploads.failed > 0) && (
+        <div className="mx-3 sm:mx-4 mb-1 px-3 py-2 rounded-xl bg-[var(--surface)] text-[12.5px] animate-rise" role="status" aria-live="polite">
+          {uploads.active > 0 ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2"><span className="spinner w-3 h-3" /> Uploading {uploads.total - uploads.active + 1 > uploads.total ? uploads.total : uploads.total - uploads.active + 1} of {uploads.total}</span>
+                <span className="mono text-[var(--muted)]">{uploads.percent}%</span>
+              </div>
+              <div className="progress mt-1.5"><span style={{ width: `${uploads.percent}%` }} /></div>
+            </>
+          ) : (
+            <button type="button" className="text-[var(--danger)] hover:underline" onClick={() => setView('files')}>
+              {uploads.failed === 1 ? '1 upload failed' : `${uploads.failed} uploads failed`} — open Files to retry
+            </button>
+          )}
+        </div>
+      )}
       <ChatComposer
         draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo}
         onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage}
