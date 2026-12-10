@@ -231,6 +231,20 @@ export class RoomDurableObject extends DurableObject {
     }));
   }
 
+  /** True for the single storage-tracking object (it has the tracker table and no room). */
+  private isGlobalStorageObject(): boolean {
+    if (this.roomId === '__GLOBAL_STORAGE__') return true;
+    const hasTracker = this.ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'global_storage_state'").toArray().length > 0;
+    return hasTracker && !this.getRoomRow();
+  }
+
+  /** Starts the periodic storage maintenance (reservation pruning + hourly R2 recount). */
+  private async ensureMaintenanceAlarm() {
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(Date.now() + 60_000);
+    }
+  }
+
   private initGlobalStorageSchema() {
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS global_storage_state (
@@ -407,6 +421,7 @@ export class RoomDurableObject extends DurableObject {
 
     if (url.pathname.startsWith('/global-storage/')) {
       this.initGlobalStorageSchema();
+      await this.ensureMaintenanceAlarm();
 
       // 1. Atomic Reservation Check & Hold
       if (url.pathname === '/global-storage/reserve' && request.method === 'POST') {
@@ -1327,7 +1342,7 @@ export class RoomDurableObject extends DurableObject {
   }
 
   async alarm() {
-    if (this.roomId === '__GLOBAL_STORAGE__') {
+    if (this.isGlobalStorageObject()) {
       this.pruneExpiredReservations();
       const stats = this.getGlobalStorageStats();
       if (Date.now() - stats.lastReconciledAt >= STORAGE_RECONCILIATION_INTERVAL_SECONDS * 1000) {

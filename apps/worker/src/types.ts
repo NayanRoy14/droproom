@@ -6,4 +6,6 @@ export interface Env {
   R2_SECRET_ACCESS_KEY: string;
   R2_BUCKET_NAME: string;
   CLOUDFLARE_ACCOUNT_ID: string;
+  /** Optional. Enables POST /api/storage-reconcile for whoever holds it. */
+  MAINTENANCE_TOKEN?: string;
 }

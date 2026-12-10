@@ -37,6 +37,13 @@ export default {
       }
 
       if (request.method === 'POST' && url.pathname === '/api/storage-reconcile') {
+        // Maintenance only: requires the MAINTENANCE_TOKEN secret. Without it set, the
+        // endpoint doesn't exist. Storage is recounted automatically anyway.
+        const expected = env.MAINTENANCE_TOKEN;
+        const given = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+        if (!expected || !timingSafeEqual(given, expected)) {
+          return new Response('Not found', { status: 404, headers: corsHeaders });
+        }
         const globalId = env.ROOM_DO.idFromName('__GLOBAL_STORAGE__');
         const globalDO = env.ROOM_DO.get(globalId);
         const reconcileRes = await globalDO.fetch(new Request('http://do/global-storage/reconcile', { method: 'POST' }));
@@ -413,6 +420,13 @@ export default {
     }
   },
 };
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 function generateRoomCode(length = 4) {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
