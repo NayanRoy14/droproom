@@ -203,7 +203,9 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
   const sendEvent = useCallback((event: ClientEvent) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
       ws.current.send(JSON.stringify(event));
+      return true;
     }
+    return false;
   }, []);
 
   const approveJoin = useCallback((participantId: string) => {
@@ -242,7 +244,7 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
   }, [roomId, adminToken]);
 
   const sendChatMessage = useCallback((message: string, replyTo?: ChatReference) => {
-    sendEvent({ type: 'CHAT_SEND', payload: { message, replyTo } });
+    return sendEvent({ type: 'CHAT_SEND', payload: { message, replyTo } });
   }, [sendEvent]);
 
   const deleteMessage = useCallback((messageId: string) => {

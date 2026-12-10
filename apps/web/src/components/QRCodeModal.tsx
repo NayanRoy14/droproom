@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { X, Copy, CheckCheck, QrCode } from 'lucide-react';
 
 interface QRCodeModalProps {
@@ -13,6 +12,7 @@ interface QRCodeModalProps {
 export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
   const [svgContent, setSvgContent] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
 
   const cleanId = roomId.toLowerCase().trim();
@@ -24,7 +24,7 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
     if (!isOpen) return;
 
     let cancelled = false;
-    QRCode.toString(roomUrl, {
+    import('qrcode').then(({ default: QRCode }) => QRCode.toString(roomUrl, {
       type: 'svg',
       margin: 1.5,
       errorCorrectionLevel: 'M',
@@ -32,7 +32,7 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
         dark: '#111210',
         light: '#ffffff'
       }
-    })
+    }))
       .then((svg) => {
         if (!cancelled && svg) {
           setSvgContent(svg);
@@ -58,17 +58,16 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
 
   if (!isOpen) return null;
 
-  const copyUrl = () => {
-    navigator.clipboard.writeText(roomUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  };
-
-  const copyCode = () => {
-    navigator.clipboard.writeText(cleanId);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
+  async function copyInvite(value: string, setCopied: (copied: boolean) => void) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyError('');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError('Clipboard unavailable. Select and copy the room code.');
+    }
+  }
 
   return (
     <div 
@@ -112,7 +111,7 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
             Room Code
           </p>
           <button
-            onClick={copyCode}
+            onClick={() => copyInvite(cleanId, setCopiedCode)}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--hover)] border border-[var(--line)] transition-all cursor-pointer group"
             title="Click to copy room code"
           >
@@ -130,7 +129,7 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
         {/* Action Button & Instructions */}
         <div className="space-y-2 pt-1">
           <button
-            onClick={copyUrl}
+            onClick={() => copyInvite(roomUrl, setCopiedLink)}
             className="w-full h-10 rounded-xl bg-[var(--fg)] text-[var(--bg)] text-xs sm:text-sm font-medium hover:opacity-90 active:scale-98 transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
           >
             {copiedLink ? (
@@ -147,7 +146,7 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
           </button>
 
           <p className="text-[11px] text-[var(--muted)] leading-relaxed">
-            Scan with your phone’s camera to join instantly.
+            {copyError || 'Scan with your phone’s camera to open the room.'}
           </p>
         </div>
       </div>

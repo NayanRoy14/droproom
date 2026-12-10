@@ -1,3 +1,6 @@
+export const CHAT_MESSAGE_LIMIT = 2000;
+export const MAX_ROOM_LIFETIME_MS = 2 * 60 * 60 * 1000;
+
 // Authoritative Billing Safety Configuration (R2 Free Tier Protection)
 export const SAFE_STORAGE_LIMIT_BYTES = 8589934592; // 8 GiB safe ceiling (below 10 GB free tier)
 export const MAX_FILE_SIZE_BYTES = 1073741824; // 1 GiB max per file

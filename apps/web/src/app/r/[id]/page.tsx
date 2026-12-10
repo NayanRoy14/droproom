@@ -2,12 +2,13 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRoom } from '@/lib/useRoom';
+import { ChatComposer } from '@/components/ChatComposer';
 import { FileUpload } from '@/components/FileUpload';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DropLogo } from '@/components/DropLogo';
 import { 
-  Users, Check, X, LogOut, Send, AlertCircle, 
-  FileText, Copy, CheckCheck, Image as ImageIcon, 
+  Users, Check, X, LogOut, AlertCircle,
+  FileText, Copy, Image as ImageIcon,
   FileCode, Archive, Music, Film, ShieldAlert,
   QrCode, Upload, Smile, Reply, Trash2, MessageSquare, Plus,
   ChevronDown
@@ -16,68 +17,9 @@ import { formatBytes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { API_URL } from '@/lib/config';
 import { QRCodeModal } from '@/components/QRCodeModal';
-import { ChatReference, ReactionSummary, StorageStats } from '@droproom/shared';
+import { ChatReference, ReactionSummary, StorageStats, MAX_ROOM_LIFETIME_MS } from '@droproom/shared';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-
-const WHATSAPP_EMOJI_CATEGORIES = [
-  {
-    id: 'popular',
-    name: 'Frequently Used',
-    icon: '🔥',
-    emojis: ['👍', '❤️', '😂', '🔥', '👏', '🎉', '🚀', '👀', '💯', '✨', '🙌', '💡', '🤝', '⚡️', '🎯', '💬', '🥹', '🫡', '😍', '🤩', '😎', '🙏', '💪', '🥳']
-  },
-  {
-    id: 'smileys',
-    name: 'Smileys & Emotions',
-    icon: '😀',
-    emojis: [
-      '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '🥲', '🥹', 
-      '☺️', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', 
-      '😗', '😙', '😚', '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', 
-      '🤓', '😎', '🥸', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', 
-      '😕', '🙁', '☹️', '😣', '😖', '😫', '😩', '🥺', '😢', '😭', 
-      '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', 
-      '😰', '😥', '😓', '🤗', '🤔', '🫣', '🤭', '🫢', '🫡', '🤫', 
-      '🫠', '🤥', '😶', '😐', '😑', '😬', '🫨', '😯', '😦', '😧', 
-      '😮', '😲', '🥱', '😴', '🤤', '😪', '😵', '😵‍💫', '🤐', '🥴'
-    ]
-  },
-  {
-    id: 'gestures',
-    name: 'Gestures & People',
-    icon: '👍',
-    emojis: [
-      '👍', '👎', '👊', '✊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', 
-      '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🦾', '🦿', '🦵', '🦶', 
-      '👂', '🦻', '👃', '🫀', '🫁', '🧠', '🫱', '🫲', '🫳', '🫴', 
-      '🤌', '🤏', '✌️', '🤞', '🫰', '🤟', '🤘', '🤙', '👈', '👉', 
-      '👆', '🖕', '👇', '☝️', '🫵', '👋', '🤚', '🖐️', '✋', '🖖'
-    ]
-  },
-  {
-    id: 'hearts',
-    name: 'Hearts & Symbols',
-    icon: '❤️',
-    emojis: [
-      '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', 
-      '❤️‍🔥', '❤️‍🩹', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝', 
-      '💟', '☮️', '✝️', '☪️', '🕉️', '⚡️', '🔥', '💥', '✨', '🌟', 
-      '💫', '⭐️', '🎯', '💯', '💢', '✅', '❌', '⚠️', '⛔️', '🚫'
-    ]
-  },
-  {
-    id: 'objects',
-    name: 'Objects & Food',
-    icon: '🎉',
-    emojis: [
-      '🎉', '🎊', '🎈', '🎂', '🎁', '🏆', '🥇', '🥈', '🥉', '⚽️', 
-      '🏀', '🏈', '⚾️', '🎾', '🎱', '🏓', '🏸', '📱', '💻', '📷', 
-      '📁', '🔒', '🔑', '⏱️', '☕️', '🍕', '🍔', '🍟', '🍿', '🍩', 
-      '🍦', '🍻', '🥂', '🍾', '🎧', '🎸', '🎨', '🚀', '✈️', '🏝️'
-    ]
-  }
-];
 
 function getFileIcon(filename: string) {
   const ext = filename.split('.').pop()?.toLowerCase();
@@ -140,23 +82,19 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [showParticipants, setShowParticipants] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
-  const [messageInput, setMessageInput] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<'files' | 'chat'>('files');
+  const draft = useRef('');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const [replyingTo, setReplyingTo] = useState<ChatReference | null>(null);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [activeEmojiCategory, setActiveEmojiCategory] = useState('popular');
   const [activeReactionPickerId, setActiveReactionPickerId] = useState<string | null>(null);
   const [activeMenuMessageId, setActiveMenuMessageId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState('');
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(Date.now());
-  const chatInputRef = useRef<HTMLInputElement>(null);
-  const emojiPickerRef = useRef<HTMLDivElement>(null);
-  const emojiButtonRef = useRef<HTMLButtonElement>(null);
-
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const [windowDragOver, setWindowDragOver] = useState(false);
   const [droppedFiles, setDroppedFiles] = useState<File[] | null>(null);
   const dragCounter = useRef(0);
@@ -206,7 +144,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   }, []);
 
   useEffect(() => {
-    if (!showEmojiPicker && !activeReactionPickerId && !activeMenuMessageId) return;
+    if (!activeReactionPickerId && !activeMenuMessageId) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement;
@@ -216,15 +154,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       if (activeReactionPickerId && !target?.closest?.('.reaction-picker-container') && !target?.closest?.('.reaction-trigger')) {
         setActiveReactionPickerId(null);
       }
-      if (showEmojiPicker) {
-        const nodeTarget = e.target as Node;
-        if (
-          emojiPickerRef.current && !emojiPickerRef.current.contains(nodeTarget) &&
-          emojiButtonRef.current && !emojiButtonRef.current.contains(nodeTarget)
-        ) {
-          setShowEmojiPicker(false);
-        }
-      }
     };
 
     document.addEventListener('mousedown', handlePointerDown);
@@ -233,27 +162,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
     };
-  }, [activeReactionPickerId, showEmojiPicker, activeMenuMessageId]);
-
-  const handleInsertEmoji = (emoji: string) => {
-    if (chatInputRef.current) {
-      const input = chatInputRef.current;
-      const start = input.selectionStart ?? input.value.length;
-      const end = input.selectionEnd ?? input.value.length;
-      const current = input.value;
-      const nextValue = current.slice(0, start) + emoji + current.slice(end);
-      setMessageInput(nextValue);
-      setShowEmojiPicker(false);
-      setTimeout(() => {
-        input.focus();
-        const nextPos = start + emoji.length;
-        input.setSelectionRange(nextPos, nextPos);
-      }, 0);
-    } else {
-      setMessageInput(prev => prev + emoji);
-      setShowEmojiPicker(false);
-    }
-  };
+  }, [activeReactionPickerId, activeMenuMessageId]);
 
   const handleReplyMessage = (msg: any) => {
     setReplyingTo({
@@ -266,17 +175,19 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   };
 
   const handleTagFile = (file: any) => {
+    setView('chat');
     setReplyingTo({
       type: 'file',
       id: file.id,
       name: file.originalName,
       preview: formatBytes(file.size)
     });
-    chatInputRef.current?.focus();
+    requestAnimationFrame(() => chatInputRef.current?.focus());
   };
 
   const handleCopyMessageText = async (id: string, text: string) => {
     try {
+      setCopyError('');
       await navigator.clipboard.writeText(text);
       setCopiedMessageId(id);
       setTimeout(() => {
@@ -284,7 +195,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         setActiveMenuMessageId(null);
       }, 700);
     } catch (e) {
-      console.error('Failed to copy text', e);
+      setCopyError('Clipboard unavailable. Select the message text and copy it manually.');
       setActiveMenuMessageId(null);
     }
   };
@@ -334,7 +245,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, view]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -449,6 +360,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
       }
 
       if (extractedFiles.length > 0) {
+        setView('files');
         setDroppedFiles(extractedFiles);
       }
     };
@@ -503,13 +415,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     } finally {
       setDownloadingId(null);
     }
-  };
-
-  const copyLink = () => {
-    if (typeof window === 'undefined') return;
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   // --- Status screens ---
@@ -651,7 +556,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--fg)]">
-      <div className="flex-1 flex flex-col max-w-[760px] mx-auto w-full relative h-full">
+      <div className="flex-1 flex flex-col room-frame mx-auto w-full relative h-full">
         
         {/* Top Header */}
         <header className="h-15 sm:h-16 flex items-center justify-between px-3 sm:px-6 border-b border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur-md shrink-0 z-10">
@@ -685,23 +590,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <ThemeToggle />
 
-            {/* Quick copy invite button */}
-            <button
-              onClick={copyLink}
-              className="h-8.5 px-2 sm:px-3 flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--hover)] rounded-xl border border-transparent hover:border-[var(--line)] transition-all cursor-pointer"
-              title="Copy room link"
-            >
-              {copied ? (
-                <>
-                  <CheckCheck className="w-3.5 h-3.5 text-[var(--success)] animate-pop-in" />
-                  <span className="text-xs text-[var(--success)] font-medium hidden sm:inline">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span className="text-xs hidden sm:inline">Invite</span>
-                </>
-              )}
+            <button type="button" onClick={() => setShowQRModal(true)} className="invite-button">
+              <QrCode size={14} /> Invite
             </button>
 
             {/* People drawer trigger */}
@@ -803,22 +693,47 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           </div>
         )}
 
+        <div role="group" aria-label="Room views" className="flex shrink-0 items-center gap-1 border-b border-[var(--line)] px-4 sm:px-6">
+          {(['files', 'chat'] as const).map(section => (
+            <button
+              key={section}
+              type="button"
+              aria-pressed={view === section}
+              onClick={() => setView(section)}
+              className={`flex h-12 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors ${view === section
+                ? 'border-[var(--fg)] text-[var(--fg)]'
+                : 'border-transparent text-[var(--muted)] hover:text-[var(--fg)]'}`}
+            >
+              {section === 'files' ? <FileText size={16} /> : <MessageSquare size={16} />}
+              {section === 'files' ? 'Files' : 'Chat'}
+              <span className="font-mono text-xs tabular-nums">{section === 'files' ? files.length : messages.length}</span>
+            </button>
+          ))}
+          {room?.createdAt && (
+            <span className="ml-auto text-xs text-[var(--muted)]">
+              Ends by {formatTime(room.createdAt + MAX_ROOM_LIFETIME_MS)}
+            </span>
+          )}
+        </div>
+
         {/* Main Activity Area */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8 space-y-7">
           
           {/* File Upload Dropzone */}
-          <FileUpload 
-            roomId={normalizedId} 
-            sessionId={sessionId!} 
-            onUploadComplete={() => {}} 
-            externalFiles={droppedFiles}
-            onClearExternalFiles={() => setDroppedFiles(null)}
-            existingTotalBytes={files.reduce((acc, f) => acc + f.size, 0)}
-            storageDisabled={isStorageDisabled}
-          />
+          <div hidden={view !== 'files'}>
+            <FileUpload
+              roomId={normalizedId}
+              sessionId={sessionId!}
+              onUploadComplete={() => {}}
+              externalFiles={droppedFiles}
+              onClearExternalFiles={() => setDroppedFiles(null)}
+              existingTotalBytes={files.reduce((acc, f) => acc + f.size, 0)}
+              storageDisabled={isStorageDisabled}
+            />
+          </div>
 
           {/* Files section */}
-          {files.length > 0 && (
+          {view === 'files' && files.length > 0 && (
             <div className="space-y-2.5 animate-settle">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--faint)] font-mono">
@@ -836,7 +751,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
                     key={file.id} 
                     className="group flex flex-col p-3 sm:p-3.5 rounded-2xl border border-[var(--line)]/80 bg-[var(--surface)]/30 hover:bg-[var(--surface)] hover:border-[var(--line)] transition-all gap-2"
                   >
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="w-9 h-9 rounded-xl bg-[var(--bg)] border border-[var(--line)] flex items-center justify-center shrink-0 shadow-2xs">
                           {getFileIcon(file.originalName)}
@@ -958,13 +873,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           )}
 
           {/* Messages section */}
-          {messages.length > 0 && (
+          {view === 'chat' && messages.length > 0 && (
             <div className="space-y-3 pt-2 animate-settle">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--faint)] font-mono">
-                  Room Chat
-                </span>
-              </div>
               <div className="space-y-3.5">
                 {messages.map(msg => {
                   const isMe = msg.senderId === sessionId || (isAdmin && (msg.senderId === 'host' || msg.senderId === 'admin'));
@@ -986,12 +896,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
                       {/* Message Bubble Wrapper */}
                       <div className="relative max-w-[85%] sm:max-w-[70%] select-text">
                         <div 
-                          onClick={(e) => {
-                            if (window.matchMedia('(hover: none)').matches) {
-                              e.stopPropagation();
-                              setActiveMenuMessageId(activeMenuMessageId === msg.id ? null : msg.id);
-                            }
-                          }}
                           className={`
                             relative px-3 py-1.5 sm:px-3.5 sm:py-2 text-[13.5px] leading-relaxed shadow-xs transition-colors
                             ${isMe 
@@ -1012,7 +916,9 @@ export default function RoomPage({ params }: { params: { id: string } }) {
                             <div 
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleScrollToItem(msg.replyTo!.id);
+                                const reference = msg.replyTo!;
+                                if (reference.type === 'file') setView('files');
+                                requestAnimationFrame(() => handleScrollToItem(reference.id));
                               }}
                               className={`mb-1.5 p-2 rounded-lg text-[11px] leading-snug cursor-pointer border-l-[3.5px] hover:opacity-85 transition-opacity select-none text-left ${
                                 isMe 
@@ -1041,47 +947,31 @@ export default function RoomPage({ params }: { params: { id: string } }) {
                           )}
 
                           {/* Message Content & Timestamp (Snug, Flex-Flowing, Zero Dead Space) */}
-                          <div className="flex flex-wrap items-end gap-x-2.5 gap-y-1">
-                            <span className="break-words whitespace-pre-wrap flex-1 min-w-0">
+                          <div className="grid gap-1">
+                            <span data-message-body dir="auto" className="block min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:4]">
                               {msg.message}
                             </span>
                             
-                            {/* Bottom-right metadata (Time + Double Blue Checkmark) */}
-                            <span className={`inline-flex items-center gap-1 text-[10px] select-none pointer-events-none tabular-nums font-mono leading-none shrink-0 self-end ml-auto pb-0.5 ${
-                              isMe ? 'text-[var(--bg)]/70' : 'text-[var(--muted)]'
-                            }`}>
-                              {formatTime(msg.timestamp)}
-                              {isMe && <CheckCheck className="w-3.5 h-3.5 text-[#38bdf8] dark:text-[#0284c7] shrink-0" />}
-                            </span>
+                            <div className="flex items-center justify-end gap-2 text-[10px] tabular-nums">
+                              <time dateTime={new Date(msg.timestamp).toISOString()}>{formatTime(msg.timestamp)}</time>
+                              <button type="button" title="Copy text" aria-label="Copy message text"
+                                onClick={() => handleCopyMessageText(msg.id, msg.message)}
+                                className="message-action">
+                                {copiedMessageId === msg.id ? <Check size={14} /> : <Copy size={14} />}
+                              </button>
+                              <button type="button" aria-label="Message options" aria-expanded={activeMenuMessageId === msg.id}
+                                onClick={() => setActiveMenuMessageId(activeMenuMessageId === msg.id ? null : msg.id)}
+                                className="message-action">
+                                <ChevronDown size={14} />
+                              </button>
+                            </div>
                           </div>
-
-                          {/* Hover Chevron Arrow (desktop hover or active menu) */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveMenuMessageId(activeMenuMessageId === msg.id ? null : msg.id);
-                            }}
-                            className={`
-                              absolute top-1 right-1 w-5 h-5 flex items-center justify-center rounded-full 
-                              transition-all cursor-pointer z-10
-                              ${isMe 
-                                ? 'bg-[var(--bg)]/20 hover:bg-[var(--bg)]/35 text-[var(--bg)]' 
-                                : 'bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 text-[var(--fg)]'
-                              }
-                              ${activeMenuMessageId === msg.id ? 'opacity-100 scale-105' : 'opacity-0 group-hover:opacity-100 max-sm:hidden'}
-                            `}
-                            title="Message options"
-                            aria-label="Message options"
-                          >
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </button>
 
                           {/* Message Context Menu Dropdown */}
                           {activeMenuMessageId === msg.id && (
                             <div 
                               className={`
-                                absolute top-7 z-50 w-52 min-w-[210px] p-1.5 bg-[var(--surface)] border border-[var(--line)] 
+                                absolute top-full z-50 w-52 min-w-[210px] p-1.5 bg-[var(--surface)] border border-[var(--line)]
                                 rounded-xl shadow-2xl animate-pop-in space-y-0.5 text-xs text-[var(--fg)] select-none
                                 ${isMe ? 'right-0' : 'left-0'}
                               `}
@@ -1112,25 +1002,6 @@ export default function RoomPage({ params }: { params: { id: string } }) {
                               >
                                 <Smile className="w-4 h-4 text-amber-500 shrink-0" />
                                 <span className="whitespace-nowrap font-medium">React with emoji</span>
-                              </button>
-
-                              {/* Copy option */}
-                              <button
-                                type="button"
-                                onClick={() => handleCopyMessageText(msg.id, msg.message)}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--hover)] text-left cursor-pointer transition-colors"
-                              >
-                                {copiedMessageId === msg.id ? (
-                                  <>
-                                    <Check className="w-4 h-4 text-[var(--success)] shrink-0" />
-                                    <span className="whitespace-nowrap font-medium text-[var(--success)]">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-4 h-4 text-[var(--muted)] shrink-0" />
-                                    <span className="whitespace-nowrap font-medium">Copy text</span>
-                                  </>
-                                )}
                               </button>
 
                               {/* Delete option if author and within 2 mins */}
@@ -1218,163 +1089,25 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           )}
 
           {/* Minimal empty state */}
-          {files.length === 0 && messages.length === 0 && (
+          {view === 'chat' && messages.length === 0 && (
             <div className="py-14 sm:py-18 flex flex-col items-center justify-center text-center animate-settle border border-dashed border-[var(--line)]/70 rounded-2xl p-8 bg-[var(--surface)]/10">
               <div className="w-10 h-10 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center mb-3 text-[var(--faint)]">
                 <DropLogo size={18} className="opacity-40" />
               </div>
-              <p className="font-serif italic text-base text-[var(--fg)]">Room is currently empty</p>
+              <p className="font-serif italic text-base text-[var(--fg)]">No messages yet</p>
               <p className="text-xs text-[var(--muted)] mt-1 max-w-xs leading-relaxed">
-                Drop a file above or write a message below to start collaborating.
+                Send the first message to this room.
               </p>
             </div>
           )}
 
-          <div ref={messagesEndRef} />
+          {view === 'chat' && <div ref={messagesEndRef} />}
         </div>
 
-        {/* Message Input Composer */}
-        <div className="p-4 sm:p-5 border-t border-[var(--line)] bg-[var(--bg)]/95 backdrop-blur-md shrink-0 z-10">
-          {/* Active Reply Banner */}
-          {replyingTo && (
-            <div className="flex items-center justify-between px-3 py-2 bg-[var(--surface)] border-l-4 border-[var(--accent)] border-y border-r border-[var(--line)] rounded-r-xl mb-2.5 text-xs animate-pop-in shadow-2xs">
-              <div className="flex items-center gap-2 min-w-0">
-                {replyingTo.type === 'file' ? (
-                  <FileText className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                ) : (
-                  <Reply className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                )}
-                <div className="truncate text-xs">
-                  <span className="font-semibold text-[var(--accent)]">
-                    {replyingTo.type === 'file' ? 'Referencing file: ' : 'Replying to '}
-                    {replyingTo.name}
-                  </span>
-                  <span className="text-[var(--muted)] ml-1.5 font-normal">
-                    · {replyingTo.preview}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReplyingTo(null)}
-                className="w-5 h-5 flex items-center justify-center rounded-md text-[var(--faint)] hover:text-[var(--fg)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0 ml-2"
-                title="Cancel reply"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <form 
-            onSubmit={(e) => {
-              e.preventDefault();
-              const text = messageInput.trim();
-              if (!text) return;
-              sendChatMessage(text, replyingTo || undefined);
-              setMessageInput('');
-              setReplyingTo(null);
-              setShowEmojiPicker(false);
-            }}
-            className="flex items-center gap-2"
-          >
-            {/* Quick Emoji Picker Button */}
-            <div className="relative emoji-picker-container">
-              <button
-                ref={emojiButtonRef}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowEmojiPicker(prev => !prev);
-                }}
-                className={`h-11 w-11 flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)] border border-[var(--line)] transition-all cursor-pointer ${showEmojiPicker ? 'text-[var(--fg)] bg-[var(--surface)] border-[var(--fg)] shadow-xs' : ''}`}
-                title="Add emoji quickly"
-                aria-label="Add emoji quickly"
-              >
-                <Smile className="w-5 h-5" />
-              </button>
-
-              {showEmojiPicker && (
-                <div 
-                  ref={emojiPickerRef}
-                  className="absolute bottom-full mb-2 left-0 z-50 bg-[var(--bg)] border border-[var(--line)] rounded-2xl shadow-2xl w-80 max-w-[calc(100vw-2rem)] animate-pop-in overflow-hidden"
-                >
-                  {/* Top Header & Close */}
-                  <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--line)]/60 text-xs font-medium text-[var(--fg)]">
-                    <div className="flex items-center gap-1.5">
-                      <Smile className="w-4 h-4 text-[var(--accent)]" />
-                      <span>Emojis</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowEmojiPicker(false)}
-                      className="w-5 h-5 flex items-center justify-center rounded-md hover:text-[var(--fg)] hover:bg-[var(--hover)] transition-colors cursor-pointer text-[var(--faint)]"
-                      title="Close"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* WhatsApp Category Tabs */}
-                  <div className="flex items-center justify-around px-2 py-1.5 border-b border-[var(--line)]/50 bg-[var(--surface)]/40 text-base">
-                    {WHATSAPP_EMOJI_CATEGORIES.map(cat => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setActiveEmojiCategory(cat.id)}
-                        className={`h-7 w-8 flex items-center justify-center rounded-lg transition-all cursor-pointer ${
-                          activeEmojiCategory === cat.id 
-                            ? 'bg-[var(--bg)] border border-[var(--line)] shadow-2xs scale-110' 
-                            : 'opacity-60 hover:opacity-100'
-                        }`}
-                        title={cat.name}
-                      >
-                        {cat.icon}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Emojis Grid */}
-                  <div className="p-3 max-h-56 overflow-y-auto">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--faint)] mb-2 px-1">
-                      {WHATSAPP_EMOJI_CATEGORIES.find(c => c.id === activeEmojiCategory)?.name}
-                    </div>
-                    <div className="grid grid-cols-8 gap-1">
-                      {WHATSAPP_EMOJI_CATEGORIES.find(c => c.id === activeEmojiCategory)?.emojis.map(emoji => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => handleInsertEmoji(emoji)}
-                          className="w-7 h-7 flex items-center justify-center text-sm rounded-lg hover:bg-[var(--hover)] hover:scale-120 active:scale-95 transition-transform cursor-pointer"
-                          title={emoji}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <input 
-              ref={chatInputRef}
-              name="message"
-              type="text"
-              value={messageInput}
-              onChange={e => setMessageInput(e.target.value)}
-              placeholder={replyingTo ? `Write a reply to ${replyingTo.name}…` : "Write a message to room…"}
-              className="flex-1 h-11 px-4 bg-[var(--surface)]/70 hover:bg-[var(--surface)] focus:bg-[var(--bg)] rounded-xl text-xs sm:text-sm placeholder:text-[var(--faint)] outline-none border border-[var(--line)] focus:border-[var(--fg)] transition-all"
-            />
-            <button 
-              type="submit" 
-              disabled={!messageInput.trim()}
-              className="h-11 px-4 sm:px-5 flex items-center justify-center gap-1.5 bg-[var(--fg)] text-[var(--bg)] rounded-xl text-xs sm:text-sm font-medium disabled:opacity-20 hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer shadow-xs"
-              title="Send message"
-            >
-              <span>Send</span>
-              <span className="text-xs opacity-70">↵</span>
-            </button>
-          </form>
+        <div hidden={view !== 'chat'} className="shrink-0">
+          {copyError && <p role="status" className="px-4 pt-2 text-xs text-[var(--danger)]">{copyError}</p>}
+          <ChatComposer draft={draft} chatInputRef={chatInputRef} replyingTo={replyingTo}
+            onCancelReply={() => setReplyingTo(null)} onSend={sendChatMessage} />
         </div>
 
         {/* Participants Drawer */}
@@ -1475,20 +1208,10 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               {/* Drawer footer */}
               <div className="p-4 border-t border-[var(--line)] bg-[var(--surface)]/30 shrink-0">
                 <button
-                  onClick={copyLink}
+                  onClick={() => { setShowParticipants(false); setShowQRModal(true); }}
                   className="w-full h-9 flex items-center justify-center gap-2 text-xs font-medium rounded-xl bg-[var(--bg)] border border-[var(--line)] hover:border-[var(--fg)] active:scale-98 transition-all cursor-pointer shadow-2xs"
                 >
-                  {copied ? (
-                    <>
-                      <CheckCheck className="w-3.5 h-3.5 text-[var(--success)]" />
-                      <span>Link copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-[var(--faint)]" />
-                      <span>Copy room link ↗</span>
-                    </>
-                  )}
+                  <QrCode size={15} /> Invite to room
                 </button>
               </div>
             </div>
@@ -1505,7 +1228,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
               <div className="space-y-1.5">
                 <h3 className="font-serif italic text-2xl font-normal">End room?</h3>
                 <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed">
-                  All participants will be disconnected immediately and all files will be permanently deleted.
+                  {onlineCount} {onlineCount === 1 ? 'person will lose access' : 'people will lose access'} to this chat and {files.length} shared {files.length === 1 ? 'file' : 'files'}. This action is permanent.
                 </p>
               </div>
               <div className="flex items-center gap-3 pt-2">

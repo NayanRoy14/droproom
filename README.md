@@ -171,7 +171,7 @@ DropRoom offers **zero persistent residue** once a room concludes:
 - **Strict Authorization**: File upload URLs, download URLs, and file registration require valid DO session verification or host token authentication.
 - **Path Traversal Protection**: Uploaded filenames are sanitized (`path.basename` equivalent, alphanumeric normalization, stripped relative traversal dots) and scoped strictly under `rooms/{roomId}/{fileId}/`.
 - **SQL Injection Prevention**: All Durable Object SQLite queries strictly use parameterized statements (`?`).
-- **XSS & Message Sanitization**: Chat messages are trimmed and size-limited (max 2,000 characters). React's standard JSX escaping prevents HTML injection.
+- **XSS & Message Sanitization**: Chat messages preserve whitespace. The server rejects blank messages and limits each message to 2,000 UTF-16 code units. React's standard JSX escaping prevents HTML injection.
 - **Admission Control**: Guests must submit a join request; hosts admit or decline in real time.
 
 ---

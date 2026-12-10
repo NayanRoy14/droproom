@@ -16,6 +16,7 @@ export interface UploadQueueItem {
   progress: number;
   status: 'queued' | 'uploading' | 'completed' | 'error' | 'cancelled';
   error?: string;
+  canRetry?: boolean;
   xhr?: XMLHttpRequest;
 }
 
@@ -53,7 +54,7 @@ export function FileUpload({
   const addFilesToQueue = useCallback((files: File[]) => {
     if (!files.length || storageDisabled) return;
 
-    let cumulativeTotal = existingTotalBytes + queueRef.current.reduce((acc, item) => acc + (item.status !== 'error' ? item.size : 0), 0);
+    let cumulativeTotal = existingTotalBytes + queueRef.current.reduce((acc, item) => acc + (item.status === 'queued' || item.status === 'uploading' ? item.size : 0), 0);
 
     const newItems: UploadQueueItem[] = files.map((file) => {
       const isOversized = file.size > MAX_FILE_SIZE;
@@ -78,6 +79,7 @@ export function FileUpload({
         progress: 0,
         status: (isOversized || exceedsRoomQuota) ? 'error' : 'queued',
         error: errorMsg,
+        canRetry: exceedsRoomQuota && !isOversized,
       };
     });
 
@@ -99,6 +101,7 @@ export function FileUpload({
       prev.map((item) => (item.id === itemId ? { ...item, status: 'uploading' } : item))
     );
 
+    let canRetry = true;
     let activeReservationId: string | undefined;
     let activeFileId: string | undefined;
 
@@ -122,6 +125,7 @@ export function FileUpload({
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => null);
+        canRetry = res.status >= 500 || res.status === 429 || res.status === 408;
         if (res.status === 507 || errorData?.code === 'STORAGE_LIMIT_REACHED') {
           throw new Error('File sharing is temporarily unavailable (storage safety limit reached)');
         }
@@ -166,6 +170,8 @@ export function FileUpload({
       });
 
       // 3. Register file completion with authoritative R2 verification
+      // A lost confirmation may already have registered the file.
+      canRetry = false;
       const completeRes = await fetch(`${API_URL}/api/rooms/${roomId}/file-complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -211,7 +217,7 @@ export function FileUpload({
         setQueue((prev) =>
           prev.map((item) =>
             item.id === itemId
-              ? { ...item, status: 'error', error: e.message || 'Upload failed', xhr: undefined }
+              ? { ...item, status: 'error', error: !canRetry && e instanceof TypeError ? 'Confirmation lost. Check the shared files list.' : e.message || 'Upload failed', canRetry, xhr: undefined }
               : item
           )
         );
@@ -255,6 +261,21 @@ export function FileUpload({
       return () => clearTimeout(timer);
     }
   }, [queue, startUpload]);
+
+  const retryUpload = (itemId: string) => {
+    if (storageDisabled) return;
+    setQueue(prev => {
+      const pendingBytes = prev.reduce((sum, item) =>
+        sum + (item.status === 'queued' || item.status === 'uploading' ? item.size : 0), 0);
+      return prev.map(item => {
+        if (item.id !== itemId || item.status !== 'error' || !item.canRetry) return item;
+        if (existingTotalBytes + pendingBytes + item.size > MAX_ROOM_STORAGE) {
+          return { ...item, error: 'Exceeds 2.5 GB room quota' };
+        }
+        return { ...item, status: 'queued', progress: 0, error: undefined, canRetry: undefined };
+      });
+    });
+  };
 
   const cancelUpload = (itemId: string) => {
     startingRef.current.delete(itemId);
@@ -383,7 +404,7 @@ export function FileUpload({
               <span className="font-medium text-[var(--fg)]">
                 {activeOrQueued.length > 0
                   ? `Uploading (${completedCount}/${queue.length})`
-                  : `Batch Complete (${queue.length} files)`}
+                  : `${completedCount} of ${queue.length} uploaded`}
               </span>
               <span className="text-[var(--faint)] font-mono">
                 · {formatBytes(totalQueueSize)}
@@ -441,6 +462,17 @@ export function FileUpload({
                   )}
                   {item.status === 'completed' && (
                     <Check className="w-4 h-4 text-[var(--success)]" />
+                  )}
+                  {item.status === 'error' && item.canRetry && (
+                    <button
+                      type="button"
+                      disabled={storageDisabled}
+                      onClick={() => retryUpload(item.id)}
+                      aria-label={`Retry upload of ${item.name}`}
+                      className="rounded-lg border border-[var(--line)] px-2.5 py-1.5 font-medium text-[var(--fg)] hover:bg-[var(--hover)] disabled:opacity-50"
+                    >
+                      Retry
+                    </button>
                   )}
                   {item.status === 'queued' && (
                     <span className="text-[10px] text-[var(--faint)] font-mono">Queued</span>

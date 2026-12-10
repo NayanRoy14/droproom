@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Link as LinkIcon, AlertCircle, X, Radio } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DropLogo } from '@/components/DropLogo';
-import { DropBrand } from '@/components/DropBrand';
 import { LocalRoomsModal } from '@/components/LocalRoomsModal';
 import { API_URL } from '@/lib/config';
 
@@ -36,48 +35,36 @@ export default function Home() {
   const joinRoom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinId.trim()) return;
-    let finalId = joinId.trim();
-    if (finalId.includes('/r/')) {
-      finalId = finalId.split('/r/')[1].split('/')[0];
+    const match = joinId.trim().match(/^(?:https?:\/\/[^/?#]+\/r\/|\/r\/)?([a-z0-9]{4})\/?(?:[?#].*)?$/i);
+    if (!match) {
+      setError('Enter a four-character room code or a room invite link.');
+      return;
     }
-    finalId = finalId.split('?')[0].replace(/\/+$/, '').toLowerCase();
+    const finalId = match[1].toLowerCase();
     router.push(`/r/${finalId}`);
   };
 
   return (
-    <main className="min-h-[100dvh] flex flex-col justify-between px-6 py-6 sm:py-10 bg-[var(--bg)] text-[var(--fg)]">
-      
-      {/* Top Header */}
-      <header className="w-full max-w-[480px] sm:max-w-[520px] mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <DropLogo size={22} className="w-5.5 h-5.5 shrink-0" />
-          <span className="font-serif italic text-base tracking-tight">DropXYZ</span>
-        </div>
+    <main className="home-shell">
+      <header className="home-header">
+        <span className="brand-lockup"><DropLogo size={26} /> DropXYZ</span>
         <ThemeToggle />
       </header>
 
-      {/* Central Content */}
-      <div className="w-full max-w-[440px] mx-auto py-12 sm:py-16 animate-settle">
-        
-        <div className="text-center mb-10 sm:mb-12">
-          <div className="mb-3 flex justify-center">
-            <DropBrand 
-              as="h1" 
-              className="text-4xl sm:text-5xl font-normal" 
-            />
-          </div>
-          <p className="text-[var(--muted)] text-sm sm:text-[15px] leading-relaxed max-w-xs mx-auto">
-            Temporary spaces for ephemeral files and real-time chat.
-          </p>
-        </div>
-
+      <div className="home-panel">
+        <section className="home-intro">
+          <div className="brand-orbit" aria-hidden="true"><DropLogo size={80} className="orbit-mark" /></div>
+          <h1>Share a room.</h1>
+          <p>Pass files and messages between people and devices in one temporary space.</p>
+        </section>
+        <section className="home-actions" aria-label="Room access">
         {error && (
-          <div className="mb-5 flex items-center justify-between gap-2.5 text-xs text-[var(--danger)] bg-[var(--danger-bg)] border border-[var(--danger-line)] rounded-xl p-3.5 animate-slide-down">
+          <div role="alert" className="mb-5 flex items-center justify-between gap-2.5 text-xs text-[var(--danger)] bg-[var(--danger-bg)] border border-[var(--danger-line)] rounded-xl p-3.5 animate-slide-down">
             <div className="flex items-center gap-2 min-w-0">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span className="truncate">{error}</span>
             </div>
-            <button onClick={() => setError('')} className="hover:opacity-75 shrink-0 p-0.5">
+            <button aria-label="Dismiss error" onClick={() => setError('')} className="hover:opacity-75 shrink-0 p-0.5">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -110,13 +97,16 @@ export default function Home() {
             <div className="dotted-rule" />
           </div>
 
+          <label htmlFor="room-code" className="block text-sm font-medium">Join an existing room</label>
           <form onSubmit={joinRoom} className="relative flex items-center">
             <LinkIcon className="absolute left-4 w-4 h-4 text-[var(--faint)] pointer-events-none" />
             <input 
               type="text" 
-              placeholder="Room code or link" 
+              id="room-code"
+              autoCapitalize="none" spellCheck={false}
+              placeholder="Room code or invite link"
               value={joinId}
-              onChange={e => setJoinId(e.target.value)}
+              onChange={e => { setJoinId(e.target.value); setError(''); }}
               className="w-full h-12 pl-11 pr-24 bg-[var(--surface)]/70 hover:bg-[var(--surface)] focus:bg-[var(--bg)] rounded-xl text-sm placeholder:text-[var(--faint)] outline-none border border-[var(--line)] focus:border-[var(--fg)] transition-all"
             />
             <button 
@@ -140,7 +130,7 @@ export default function Home() {
             </button>
           </div>
         </div>
-
+        </section>
       </div>
 
       {/* Local Rooms Discovery Modal */}
@@ -154,7 +144,7 @@ export default function Home() {
       {/* Refined Minimal Footer */}
       <footer className="w-full max-w-[480px] sm:max-w-[520px] mx-auto text-center py-4">
         <p className="text-xs text-[var(--faint)]">
-          Files and messages permanently erase when the room is closed.
+          Rooms stay open for up to two hours. Hosts can close them earlier.
         </p>
       </footer>
 

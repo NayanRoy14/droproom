@@ -2,6 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { AwsClient } from 'aws4fetch';
 import { Env } from './types';
 import { 
+  CHAT_MESSAGE_LIMIT,
+  MAX_ROOM_LIFETIME_MS,
   SAFE_STORAGE_LIMIT_BYTES,
   MAX_FILE_SIZE_BYTES,
   MAX_ROOM_STORAGE_BYTES,
@@ -21,7 +23,7 @@ import {
   ReactionSummary 
 } from '@droproom/shared';
 
-export const MAX_ROOM_LIFETIME_MS = 2 * 60 * 60 * 1000; // 2 hours hard cap
+export { MAX_ROOM_LIFETIME_MS };
 
 export class RoomDurableObject extends DurableObject {
   env: Env;
@@ -999,8 +1001,7 @@ export class RoomDurableObject extends DurableObject {
         case 'CHAT_SEND': {
           if (!session.participantId && !session.isAdmin) return;
           const rawMessage = typeof event.payload?.message === 'string' ? event.payload.message : '';
-          const trimmed = rawMessage.trim();
-          if (!trimmed || trimmed.length > 2000) return; // Prevent empty or oversized spam
+          if (rawMessage.length > CHAT_MESSAGE_LIMIT || !rawMessage.trim()) return;
           let senderName = 'Host';
           let senderId = 'host';
           if (session.participantId && session.participantId !== 'host' && !session.isAdmin) {
@@ -1030,7 +1031,7 @@ export class RoomDurableObject extends DurableObject {
             roomId: this.roomId,
             senderId,
             senderName,
-            message: trimmed,
+            message: rawMessage,
             timestamp: Date.now(),
             replyTo,
             reactions: []
