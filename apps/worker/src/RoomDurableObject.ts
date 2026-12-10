@@ -695,16 +695,32 @@ export class RoomDurableObject extends DurableObject {
               ELSE 0
             END as locality_score
           FROM discoverable_rooms
-          WHERE status = 'active'
+          WHERE status = 'active' AND (client_ip = ? OR (ip_subnet = ? AND ip_subnet != ''))
           ORDER BY locality_score DESC, created_at DESC
-          LIMIT 15
-        `, targetIp, targetSubnet).toArray();
+          LIMIT 30
+        `, targetIp, targetSubnet, targetIp, targetSubnet).toArray();
+
+        // The registry can go stale (missed removals, rooms nobody joined), so ask each
+        // room directly: drop ended rooms for good, and hide rooms nobody is in.
+        const checked = await Promise.all(rows.map(async r => {
+          try {
+            const res = await this.env.ROOM_DO.get(this.env.ROOM_DO.idFromName(String(r.room_id))).fetch(new Request('http://do/info'));
+            if (res.status === 410 || res.status === 404) {
+              this.ctx.storage.sql.exec('DELETE FROM discoverable_rooms WHERE room_id = ?', r.room_id);
+              return null;
+            }
+            const info = await res.json().catch(() => ({})) as { onlineCount?: number };
+            return (info.onlineCount ?? 0) > 0 ? r : null;
+          } catch {
+            return null;
+          }
+        }));
 
         return new Response(JSON.stringify({
-          rooms: rows.map(r => ({
-            roomId: r.room_id,
-            createdAt: r.created_at,
-            isLocal: Number(r.locality_score) > 0
+          rooms: checked.filter(Boolean).slice(0, 15).map(r => ({
+            roomId: r!.room_id,
+            createdAt: r!.created_at,
+            isLocal: true
           }))
         }), { headers: { 'Content-Type': 'application/json' } });
       }
@@ -719,8 +735,9 @@ export class RoomDurableObject extends DurableObject {
       this.ctx.storage.sql.exec('INSERT OR IGNORE INTO room (id, admin_token, status, created_at, lifetime_ms, auto_join) VALUES (?, ?, ?, ?, ?, 0)',
         this.roomId, this.adminToken, 'active', now, MAX_ROOM_LIFETIME_MS);
 
-      // Auto-expire room after 2 hours hard lifetime to protect free tier storage
-      this.ctx.storage.setAlarm(now + MAX_ROOM_LIFETIME_MS);
+      // If nobody opens the room within 5 minutes it closes (the alarm handler destroys
+      // empty, non-extended rooms). The first connection re-arms it for the full lifetime.
+      this.ctx.storage.setAlarm(now + 5 * 60 * 1000);
         
       return new Response('OK');
     }
@@ -765,6 +782,7 @@ export class RoomDurableObject extends DurableObject {
         createdAt: roomRow.created_at,
         expiresAt: this.expiresAtOf(roomRow),
         autoJoin: Number(roomRow.auto_join) === 1,
+        onlineCount: this.getAllWebSockets().length > 0 ? Number(participantCountRow?.count || 0) : 0,
         participantCount
       }), {
         status: 200,
