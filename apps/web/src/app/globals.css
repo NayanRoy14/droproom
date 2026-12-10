@@ -519,7 +519,7 @@
   .tg-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 12px; text-align: left; transition: background-color .12s; }
   .tg-item:hover { background: var(--surface); }
   .tg-item.is-active { background: var(--accent); color: var(--accent-fg); }
-  .tg-item.is-active .tg-item-sub, .tg-item.is-active .tg-item-time { color: color-mix(in srgb, var(--accent-fg) 80%, transparent); }
+  .tg-item.is-active .tg-item-sub, .tg-item.is-active .tg-item-time { color: var(--accent-fg); }
   .tg-item-sub { color: var(--muted); font-size: 14px; }
   .tg-item-time { color: var(--faint); font-size: 12px; }
 

@@ -103,12 +103,26 @@ export const MessageList = memo(function MessageList({
     setMenu({ item, x: Math.max(8, Math.min(x, window.innerWidth - w - 8)), y: Math.max(8, Math.min(y, window.innerHeight - h - 8)) });
   };
 
+  // After a long-press the finger is still down; the click that follows its release
+  // must not land on a menu item (it could be "Delete for everyone").
+  const swallowClick = useRef(false);
+  const openMenuBeside = (item: Item, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const w = 230, h = 236;
+    const x = isMine(item.senderId) ? r.right - w : r.left;
+    const y = r.bottom + 6 + h <= window.innerHeight ? r.bottom + 6 : r.top - h - 6;
+    swallowClick.current = true;
+    setTimeout(() => { swallowClick.current = false; }, 700);
+    openMenu(item, x, y);
+  };
+
   // Touch: long-press opens the menu, swipe right replies.
   const touch = useRef<{ x: number; y: number; dx: number; el: HTMLElement; locked: boolean | null; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   const onPointerDown = (e: React.PointerEvent<HTMLElement>, item: Item) => {
     if (e.pointerType !== 'touch') return;
     const { clientX, clientY } = e;
-    const timer = setTimeout(() => { navigator.vibrate?.(8); openMenu(item, clientX, clientY); touch.current = null; }, LONG_PRESS_MS);
+    const el = e.currentTarget;
+    const timer = setTimeout(() => { navigator.vibrate?.(8); openMenuBeside(item, el); touch.current = null; }, LONG_PRESS_MS);
     touch.current = { x: clientX, y: clientY, dx: 0, el: e.currentTarget, locked: null, timer };
   };
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -190,7 +204,7 @@ export const MessageList = memo(function MessageList({
                         onPointerMove={onPointerMove}
                         onPointerUp={() => onPointerEnd(() => replyTo(item))}
                         onPointerCancel={() => onPointerEnd(() => {})}
-                        onContextMenu={e => { e.preventDefault(); openMenu(item, e.clientX, e.clientY); }}
+                        onContextMenu={e => { e.preventDefault(); if (!swallowClick.current) openMenu(item, e.clientX, e.clientY); }}
                       >
                         <span className="swipe-hint" aria-hidden><Reply size={18} /></span>
                         <div className={`tg-bubble ${me ? 'me' : 'them'} ${joinsNext ? '' : 'tail'} ${highlightedId === item.id ? 'flash' : ''}`}>
@@ -266,7 +280,9 @@ export const MessageList = memo(function MessageList({
       )}
 
       {menu && (
-        <div className="ctx-menu" role="menu" aria-label="Message actions" style={{ left: menu.x, top: menu.y }}>
+        <div className="ctx-menu" role="menu" aria-label="Message actions" style={{ left: menu.x, top: menu.y }}
+          onPointerDownCapture={() => { swallowClick.current = false; }}
+          onClickCapture={e => { if (swallowClick.current) { e.preventDefault(); e.stopPropagation(); swallowClick.current = false; } }}>
           <div className="ctx-reacts">
             {QUICK_EMOJIS.map(emoji => (
               <button key={emoji} type="button" role="menuitem" aria-label={`React ${emoji}`} onClick={() => { reactTo(menu.item, emoji); setMenu(null); }}>{emoji}</button>

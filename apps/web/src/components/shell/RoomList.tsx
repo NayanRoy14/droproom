@@ -156,7 +156,7 @@ export function RoomList({ activeId, live, onCreateRoom, creating }: {
                       </span>
                       <span className="flex items-center gap-2 mt-0.5">
                         <span className="tg-item-sub truncate flex-1">{r.lastText || (r.isHost ? 'You created this room' : 'You joined this room')}</span>
-                        {r.isHost && <span className={`shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-md ${r.id === activeId ? 'bg-white/20' : 'bg-[var(--accent-soft)] text-[var(--accent)]'}`}>Host</span>}
+                        {r.isHost && <span className={`shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-md ${r.id === activeId ? 'bg-[var(--accent-fg)] text-[var(--accent)]' : 'bg-[var(--accent-soft)] text-[var(--accent)]'}`}>Host</span>}
                         {left > 0 && left < 15 * 60_000 && <span className="shrink-0 text-[11px] font-semibold text-[var(--warning)]">{Math.ceil(left / 60_000)}m</span>}
                       </span>
                     </span>
