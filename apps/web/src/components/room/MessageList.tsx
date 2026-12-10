@@ -74,7 +74,7 @@ export const MessageList = memo(function MessageList({
         const el = e.currentTarget;
         stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
       }}
-      className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 pt-4 pb-2"
+      className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 pt-11 pb-2"
       role="log"
       aria-label="Chat messages"
       aria-live="polite"
@@ -128,7 +128,7 @@ export const MessageList = memo(function MessageList({
                   )}
 
                   {/* Hover / tap actions */}
-                  <div className={`msg-actions absolute z-20 ${i === 0 ? 'top-full mt-1' : '-top-9'} ${me ? 'right-0' : 'left-0'}`}>
+                  <div className={`msg-actions absolute z-20 -top-9 ${me ? 'right-0' : 'left-0'}`}>
                     {pickerId === msg.id ? (
                       QUICK_EMOJIS.map(emoji => (
                         <button key={emoji} type="button" className="w-8 h-8 rounded-lg text-[17px] hover:bg-[var(--hover)]" aria-label={`React ${emoji}`}
