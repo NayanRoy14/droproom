@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
-  Users, LogOut, X, Check, Upload, FolderOpen, MessageSquare, UserPlus, WifiOff, Clock, Ban, DoorClosed,
+  Users, LogOut, X, Check, Upload, FolderOpen, MessageSquare, UserPlus, WifiOff, Clock, Ban, DoorClosed, Settings2, DoorOpen,
 } from 'lucide-react';
 import type { ChatMessage, ChatReference, FileMetadata, StorageStats } from '@droproom/shared';
 import { MAX_ROOM_LIFETIME_MS } from '@droproom/shared';
@@ -20,6 +20,7 @@ import { Modal, StatusScreen, useToasts } from '@/components/ui';
 import { FileList } from '@/components/room/FileList';
 import { MessageList } from '@/components/room/MessageList';
 import { PeopleDrawer } from '@/components/room/PeopleDrawer';
+import { RoomSettingsModal } from '@/components/room/RoomSettingsModal';
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(m => m.QRCodeModal), { ssr: false });
 
@@ -72,7 +73,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   }, [normalizedId, params.id, adminToken]);
 
   const {
-    status, rejectReason, room, participants, messages, files, joinRequests,
+    status, rejectReason, joinRequired, lastError, updateSettings, room, participants, messages, files, joinRequests,
     isAdmin, sessionId, sendEvent, sendChatMessage, deleteMessage, deleteFile, toggleReaction, approveJoin, rejectJoin, endRoom,
   } = useRoom(normalizedId, adminToken);
 
@@ -84,6 +85,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const [showPeople, setShowPeople] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [joinFormFallback, setJoinFormFallback] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatReference | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -230,6 +233,38 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   const closePeople = useCallback(() => setShowPeople(false), []);
   const closeInvite = useCallback(() => setShowInvite(false), []);
   const closeEnd = useCallback(() => setShowEnd(false), []);
+  const closeSettings = useCallback(() => setShowSettings(false), []);
+
+  // Server errors (e.g. a rejected setting) surface as toasts.
+  useEffect(() => { if (lastError) pushToast(lastError.message, 'error'); }, [lastError, pushToast]);
+
+  // Tell everyone when the host changes how long the room lasts or who can join.
+  const prevSettings = useRef<{ extended?: boolean; autoJoin?: boolean } | null>(null);
+  useEffect(() => {
+    if (!room) return;
+    const prev = prevSettings.current;
+    prevSettings.current = { extended: room.extended, autoJoin: room.autoJoin };
+    if (!prev || isAdmin) return;
+    if (prev.extended !== room.extended) pushToast(room.extended ? 'The host extended this room to 24 hours.' : 'The host set this room back to 2 hours.');
+    if (prev.autoJoin !== room.autoJoin) pushToast(room.autoJoin ? 'The host opened this room to anyone with the link.' : 'New people now need the host’s approval.');
+  }, [room, isAdmin, pushToast]);
+
+  // Guests let in automatically never typed a name; tell them what they're called.
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (greeted.current || !room || isAdmin || hasRequested) return;
+    const me = participants.find(p => p.id === sessionId);
+    if (!me) return;
+    greeted.current = true;
+    if (/^Guest \d+$/.test(me.displayName)) pushToast(`You joined as ${me.displayName}`);
+  }, [room, isAdmin, hasRequested, participants, sessionId, pushToast]);
+
+  // Older workers never send JOIN_REQUIRED; show the name form after a short wait.
+  useEffect(() => {
+    if (status !== 'connected' || room) return;
+    const t = setTimeout(() => setJoinFormFallback(true), 2000);
+    return () => clearTimeout(t);
+  }, [status, room]);
 
   const totalBytes = useMemo(() => files.reduce((acc, f) => acc + f.size, 0), [files]);
 
@@ -251,12 +286,12 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     );
   }
   if (!room) {
-    if (status === 'connecting' || status === 'disconnected') {
+    if (status === 'connecting' || status === 'disconnected' || (!joinRequired && !joinFormFallback && !hasRequested)) {
       return (
         <main className="min-h-[100dvh] grid place-items-center">
           <div className="flex flex-col items-center gap-3 text-[var(--muted)] animate-fade" role="status">
             <span className="spinner w-5 h-5" />
-            <span className="text-sm">{status === 'connecting' ? 'Connecting to room' : 'Reconnecting'} <span className="mono uppercase text-[var(--fg)]">{normalizedId}</span>…</span>
+            <span className="text-sm">{status === 'disconnected' ? 'Reconnecting' : 'Connecting to room'} <span className="mono uppercase text-[var(--fg)]">{normalizedId}</span>…</span>
           </div>
         </main>
       );
@@ -296,7 +331,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
 
   // ───────── Room ─────────
   const onlineCount = participants.filter(p => p.status === 'online').length;
-  const remaining = room.createdAt + MAX_ROOM_LIFETIME_MS - now;
+  const expiresAt = room.expiresAt ?? room.createdAt + MAX_ROOM_LIFETIME_MS;
+  const remaining = expiresAt - now;
   const reconnecting = status !== 'connected';
   const pendingReq = isAdmin ? joinRequests[0] : undefined;
 
@@ -366,12 +402,22 @@ export default function RoomPage({ params }: { params: { id: string } }) {
             {normalizedId}
           </button>
           {isAdmin && <span className="badge max-[380px]:hidden">Host</span>}
-          <span className={`ml-1 items-center gap-1.5 text-[12.5px] max-md:hidden flex ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title="Rooms close two hours after they’re created">
+          {room.autoJoin && (
+            <span className="badge max-sm:hidden bg-[var(--success-soft)] text-[var(--success)]" title="Anyone with the link joins instantly">
+              <DoorOpen size={12} className="mr-1" /> Open
+            </span>
+          )}
+          <span className={`ml-1 items-center gap-1.5 text-[12.5px] max-md:hidden flex ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title={`Room and files are deleted at ${new Date(expiresAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`}>
             <Clock size={14} /> {formatRemaining(remaining)}
           </span>
 
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
+            {isAdmin && (
+              <button type="button" onClick={() => setShowSettings(true)} className="icon-btn" aria-label="Room settings" title="Room settings">
+                <Settings2 size={17} />
+              </button>
+            )}
             <button type="button" onClick={() => setShowInvite(true)} className="btn btn-secondary btn-sm max-sm:w-9 max-sm:px-0" aria-label="Invite people" title="Invite people">
               <UserPlus size={16} /><span className="max-sm:hidden">Invite</span>
             </button>
@@ -477,7 +523,9 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         </div>
       </Modal>
 
-      {showInvite && <QRCodeModal roomId={normalizedId} isOpen={showInvite} onClose={closeInvite} />}
+      {showInvite && <QRCodeModal roomId={normalizedId} isOpen={showInvite} onClose={closeInvite} autoJoin={Boolean(room.autoJoin)} />}
+
+      {isAdmin && <RoomSettingsModal open={showSettings} onClose={closeSettings} room={room} now={now} onChange={updateSettings} />}
 
       {windowDragOver && (
         <div className="fixed inset-0 z-[70] grid place-items-center p-6 bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-sm pointer-events-none animate-fade">

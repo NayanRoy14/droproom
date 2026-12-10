@@ -8,9 +8,10 @@ interface QRCodeModalProps {
   roomId: string;
   isOpen: boolean;
   onClose: () => void;
+  autoJoin?: boolean;
 }
 
-export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
+export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false }: QRCodeModalProps) {
   const [svg, setSvg] = useState('');
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const [copyError, setCopyError] = useState('');
@@ -54,7 +55,10 @@ export function QRCodeModal({ roomId, isOpen, onClose }: QRCodeModalProps) {
             ? <div className="w-full h-full [&>svg]:w-full [&>svg]:h-full" role="img" aria-label="QR code for the room link" dangerouslySetInnerHTML={{ __html: svg }} />
             : <span className="spinner text-[#111210]" />}
         </div>
-        <p className="mt-3 text-[13px] text-[var(--muted)]">Scan with a phone camera to open the room.</p>
+        <p className="mt-3 text-[13px] text-[var(--muted)]">
+          Scan with a phone camera to open the room.{' '}
+          {autoJoin ? <span className="text-[var(--success)]">Anyone with the link joins instantly.</span> : 'You’ll approve each person.'}
+        </p>
 
         <div className="mt-5 text-left">
           <p className="eyebrow mb-1.5">Room code</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ClientEvent, ServerEvent, Room, Participant, ChatMessage, FileMetadata, JoinRequest, ChatReference, ReactionSummary } from '@droproom/shared';
+import { ClientEvent, ServerEvent, Room, Participant, ChatMessage, FileMetadata, JoinRequest, ChatReference, RoomSettings } from '@droproom/shared';
 
 import { API_URL } from '@/lib/config';
 
@@ -15,6 +15,8 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
   
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'rejected' | 'ended'>('connecting');
   const [rejectReason, setRejectReason] = useState('');
+  const [joinRequired, setJoinRequired] = useState(false);
+  const [lastError, setLastError] = useState<{ message: string; at: number } | null>(null);
   
   const cleanRoomId = roomId ? roomId.toLowerCase().trim() : '';
 
@@ -44,7 +46,15 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
     let url = new URL(`${API_URL}/api/rooms/${cleanRoomId}/ws`);
     url.protocol = url.protocol.replace('http', 'ws');
     if (adminToken) url.searchParams.set('adminToken', adminToken);
-    if (sessionId.current) url.searchParams.set('participantId', sessionId.current);
+    // Not admitted yet: send a random per-tab guest id so that, in rooms anyone can
+    // join, repeated connections from this tab are recognised as the same guest.
+    let pid = sessionId.current;
+    if (!pid && !adminToken && typeof window !== 'undefined') {
+      const key = `dropxyz_guest_${cleanRoomId}`;
+      pid = sessionStorage.getItem(key);
+      if (!pid) { pid = crypto.randomUUID(); sessionStorage.setItem(key, pid); }
+    }
+    if (pid) url.searchParams.set('participantId', pid);
     
     const socket = new WebSocket(url.toString());
     ws.current = socket;
@@ -69,6 +79,15 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
             setFiles(data.payload.files);
             if (data.payload.joinRequests) setJoinRequests(data.payload.joinRequests);
             setIsAdmin(data.payload.isAdmin);
+            break;
+          case 'ROOM_UPDATED':
+            setRoom(r => (r ? { ...r, ...data.payload } : r));
+            break;
+          case 'JOIN_REQUIRED':
+            setJoinRequired(true);
+            break;
+          case 'ERROR':
+            setLastError({ message: data.payload?.message || 'Something went wrong.', at: Date.now() });
             break;
           case 'PARTICIPANT_JOINED':
             setParticipants(p => {
@@ -117,6 +136,7 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
             setJoinRequests(r => r.filter(x => x.id !== data.payload.participantId));
             break;
           case 'JOIN_APPROVED':
+            setJoinRequired(false);
             sessionId.current = data.payload.sessionId;
             setSessionIdState(data.payload.sessionId);
             if (typeof window !== 'undefined') {
@@ -255,6 +275,12 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
     sendEvent({ type: 'REACTION_TOGGLE', payload: { itemId, itemType, emoji } });
   }, [sendEvent]);
 
+  const updateSettings = useCallback((settings: Partial<RoomSettings>) => {
+    // Optimistic update; the server confirms with ROOM_UPDATED.
+    setRoom(r => (r ? { ...r, ...settings } : r));
+    return sendEvent({ type: 'ROOM_SETTINGS_UPDATE', payload: settings });
+  }, [sendEvent]);
+
   const deleteFile = useCallback((fileId: string) => {
     sendEvent({ type: 'FILE_DELETE', payload: { fileId } });
   }, [sendEvent]);
@@ -262,6 +288,9 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
   return {
     status,
     rejectReason,
+    joinRequired,
+    lastError,
+    updateSettings,
     room,
     participants,
     messages,

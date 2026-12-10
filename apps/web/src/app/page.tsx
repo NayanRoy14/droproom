@@ -71,7 +71,7 @@ export default function Home() {
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--brand-fg)]">
               <li className="flex items-center gap-1.5"><Files size={15} className="opacity-70" /> Up to 1 GB per file</li>
               <li className="flex items-center gap-1.5"><MessageSquare size={15} className="opacity-70" /> Live chat</li>
-              <li className="flex items-center gap-1.5"><Timer size={15} className="opacity-70" /> Gone in 2 hours</li>
+              <li className="flex items-center gap-1.5"><Timer size={15} className="opacity-70" /> Gone in 2 h — or 24 h</li>
             </ul>
           </section>
 
@@ -88,7 +88,7 @@ export default function Home() {
               <button onClick={createRoom} disabled={creating} className="btn btn-primary btn-lg btn-block">
                 {creating ? <><span className="spinner" /> Creating room…</> : <>Create a room <ArrowRight size={17} /></>}
               </button>
-              <p className="mt-2 text-[13px] text-[var(--muted)]">You’ll be the host and approve who joins.</p>
+              <p className="mt-2 text-[13px] text-[var(--muted)]">You’ll be the host — approve who joins, or open it to anyone with the link.</p>
             </div>
 
             <div className="flex items-center gap-3 text-[12px] text-[var(--faint)]">
@@ -121,7 +121,7 @@ export default function Home() {
       </div>
 
       <footer className="text-center text-[12.5px] text-[var(--faint)]">
-        Rooms close automatically after two hours. Files and messages are deleted with them.
+        Rooms close after 2 hours, or 24 hours if the host extends them. Files and messages are deleted with them.
       </footer>
 
       {showLocal && (

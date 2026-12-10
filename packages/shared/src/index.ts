@@ -1,5 +1,6 @@
 export const CHAT_MESSAGE_LIMIT = 2000;
-export const MAX_ROOM_LIFETIME_MS = 2 * 60 * 60 * 1000;
+export const MAX_ROOM_LIFETIME_MS = 2 * 60 * 60 * 1000; // default lifetime
+export const EXTENDED_ROOM_LIFETIME_MS = 24 * 60 * 60 * 1000; // host can extend to one day
 
 // Authoritative Billing Safety Configuration (R2 Free Tier Protection)
 export const SAFE_STORAGE_LIMIT_BYTES = 8589934592; // 8 GiB safe ceiling (below 10 GB free tier)
@@ -26,11 +27,20 @@ export interface StorageStats {
   discrepancyBytes?: number;
 }
 
-export interface Room {
+export interface RoomSettings {
+  /** Room (and its files) last 24 hours instead of 2. */
+  extended: boolean;
+  /** Anyone with the link joins instantly, without a name or approval. */
+  autoJoin: boolean;
+}
+
+export interface Room extends Partial<RoomSettings> {
   id: string;
   name?: string;
   status: 'active' | 'closed';
   createdAt: number;
+  /** When the room and its files are deleted. Older workers omit it (2 h after createdAt). */
+  expiresAt?: number;
 }
 
 export interface Participant {
@@ -95,6 +105,7 @@ export type ClientEvent =
   | { type: 'FILE_DELETE'; payload: { fileId: string } }
   | { type: 'REMOVE_PARTICIPANT'; payload: { participantId: string } }
   | { type: 'END_ROOM' }
+  | { type: 'ROOM_SETTINGS_UPDATE'; payload: Partial<RoomSettings> }
   | { type: 'PING' };
 
 // Server -> Client
@@ -112,6 +123,9 @@ export type ServerEvent =
   | { type: 'FILE_SHARED'; payload: FileMetadata }
   | { type: 'FILE_REMOVED'; payload: { fileId: string } }
   | { type: 'ROOM_ENDED' }
+  | { type: 'ROOM_UPDATED'; payload: Room }
+  /** Sent to a visitor who must ask the host to join (auto-join is off). */
+  | { type: 'JOIN_REQUIRED' }
   | {
       type: 'ROOM_STATE';
       payload: {

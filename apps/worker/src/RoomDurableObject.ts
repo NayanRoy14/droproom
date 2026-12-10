@@ -4,6 +4,7 @@ import { Env } from './types';
 import { 
   CHAT_MESSAGE_LIMIT,
   MAX_ROOM_LIFETIME_MS,
+  EXTENDED_ROOM_LIFETIME_MS,
   SAFE_STORAGE_LIMIT_BYTES,
   MAX_FILE_SIZE_BYTES,
   MAX_ROOM_STORAGE_BYTES,
@@ -129,6 +130,80 @@ export class RoomDurableObject extends DurableObject {
     try {
       this.ctx.storage.sql.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT');
     } catch (e) {}
+    // Host-controlled room settings (added later; existing rooms keep the defaults).
+    try { this.ctx.storage.sql.exec('ALTER TABLE room ADD COLUMN lifetime_ms INTEGER'); } catch (e) {}
+    try { this.ctx.storage.sql.exec('ALTER TABLE room ADD COLUMN auto_join INTEGER DEFAULT 0'); } catch (e) {}
+  }
+
+  // ───────── Room settings helpers ─────────
+  private getRoomRow(): Record<string, any> | undefined {
+    return this.ctx.storage.sql.exec('SELECT * FROM room LIMIT 1').toArray()[0] as any;
+  }
+
+  private lifetimeOf(row: Record<string, any>): number {
+    return Number(row.lifetime_ms) || MAX_ROOM_LIFETIME_MS;
+  }
+
+  private expiresAtOf(row: Record<string, any>): number {
+    return (Number(row.created_at) || Date.now()) + this.lifetimeOf(row);
+  }
+
+  private roomPayload(row: Record<string, any>): Room {
+    return {
+      id: row.id as string,
+      status: row.status as any,
+      createdAt: row.created_at as number,
+      expiresAt: this.expiresAtOf(row),
+      extended: this.lifetimeOf(row) > MAX_ROOM_LIFETIME_MS,
+      autoJoin: Number(row.auto_join) === 1,
+    };
+  }
+
+  /** (Re)arm the alarm for the room's hard expiry. */
+  private scheduleExpiry() {
+    const row = this.getRoomRow();
+    if (!row || row.status !== 'active') return;
+    this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, this.expiresAtOf(row)));
+    this.cleanupAlarmSet = false;
+  }
+
+  private nextGuestName(): string {
+    let max = 0;
+    for (const r of this.ctx.storage.sql.exec('SELECT display_name FROM participants').toArray()) {
+      const m = /^Guest (\d+)$/.exec(String(r.display_name));
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `Guest ${max + 1}`;
+  }
+
+  private approveRequest(requestId: string) {
+    const req = this.ctx.storage.sql.exec('SELECT * FROM join_requests WHERE id = ?', requestId).toArray()[0];
+    if (!req) return;
+    const socket = this.getAllWebSockets().find(s => this.getSession(s)?.participantId === requestId);
+    if (socket) {
+      this.admit(socket, requestId, req.display_name as string);
+    } else {
+      // Requester has gone; admit them so they get in when they come back.
+      this.ctx.storage.sql.exec('INSERT OR REPLACE INTO participants (id, display_name, status, joined_at) VALUES (?, ?, ?, ?)',
+        requestId, req.display_name, 'offline', Date.now());
+      this.ctx.storage.sql.exec('DELETE FROM join_requests WHERE id = ?', requestId);
+      this.broadcast({ type: 'PARTICIPANT_JOINED', payload: this.getParticipant(requestId)! });
+      this.broadcastToAdmins({ type: 'JOIN_REQUEST_RESOLVED', payload: { participantId: requestId } });
+    }
+  }
+
+  /** Admits a socket as a participant and sends it the room. */
+  private admit(ws: WebSocket, participantId: string, displayName: string) {
+    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO participants (id, display_name, status, joined_at) VALUES (?, ?, ?, ?)',
+      participantId, displayName, 'online', Date.now());
+    this.ctx.storage.sql.exec('DELETE FROM join_requests WHERE id = ?', participantId);
+    const session = this.getSession(ws);
+    this.setSession(ws, { ...(session || { isAdmin: false }), participantId });
+    const participant = this.getParticipant(participantId)!;
+    this.send(ws, { type: 'JOIN_APPROVED', payload: { sessionId: participantId, roomId: this.roomId, participant } });
+    this.sendRoomState(ws, false);
+    this.broadcast({ type: 'PARTICIPANT_JOINED', payload: participant }, ws);
+    this.broadcastToAdmins({ type: 'JOIN_REQUEST_RESOLVED', payload: { participantId } });
   }
 
   private getReactionsForItem(itemId: string): ReactionSummary[] {
@@ -578,8 +653,8 @@ export class RoomDurableObject extends DurableObject {
 
       if (url.pathname === '/global-discovery/list' && request.method === 'GET') {
         const now = Date.now();
-        // Prune older than 2 hours
-        this.ctx.storage.sql.exec("DELETE FROM discoverable_rooms WHERE created_at < ? OR status != 'active'", now - 2 * 60 * 60 * 1000);
+        // Prune entries older than the longest possible room lifetime
+        this.ctx.storage.sql.exec("DELETE FROM discoverable_rooms WHERE created_at < ? OR status != 'active'", now - EXTENDED_ROOM_LIFETIME_MS);
 
         const targetIp = url.searchParams.get('ip') || '';
         const targetSubnet = url.searchParams.get('subnet') || '';
@@ -613,8 +688,8 @@ export class RoomDurableObject extends DurableObject {
       this.adminToken = adminToken;
       const now = Date.now();
       
-      this.ctx.storage.sql.exec('INSERT OR IGNORE INTO room (id, admin_token, status, created_at) VALUES (?, ?, ?, ?)', 
-        this.roomId, this.adminToken, 'active', now);
+      this.ctx.storage.sql.exec('INSERT OR IGNORE INTO room (id, admin_token, status, created_at, lifetime_ms, auto_join) VALUES (?, ?, ?, ?, ?, 0)',
+        this.roomId, this.adminToken, 'active', now, MAX_ROOM_LIFETIME_MS);
 
       // Auto-expire room after 2 hours hard lifetime to protect free tier storage
       this.ctx.storage.setAlarm(now + MAX_ROOM_LIFETIME_MS);
@@ -647,7 +722,7 @@ export class RoomDurableObject extends DurableObject {
     }
 
     if (request.method === 'GET' && (url.pathname === '/info' || url.pathname === '/status')) {
-      const roomRow = this.ctx.storage.sql.exec('SELECT id, status, created_at FROM room WHERE id = ? LIMIT 1', this.roomId).toArray()[0];
+      const roomRow = this.ctx.storage.sql.exec('SELECT * FROM room WHERE id = ? LIMIT 1', this.roomId).toArray()[0];
       if (!roomRow || roomRow.status === 'ended') {
         return new Response(JSON.stringify({ status: 'ended' }), {
           status: 410,
@@ -660,6 +735,8 @@ export class RoomDurableObject extends DurableObject {
         status: roomRow.status, 
         roomId: roomRow.id, 
         createdAt: roomRow.created_at,
+        expiresAt: this.expiresAtOf(roomRow),
+        autoJoin: Number(roomRow.auto_join) === 1,
         participantCount
       }), {
         status: 200,
@@ -704,6 +781,14 @@ export class RoomDurableObject extends DurableObject {
         } else if (participantId) {
           this.broadcast({ type: 'PARTICIPANT_JOINED', payload: this.getParticipant(participantId)! }, server);
         }
+      } else if (Number(roomRow.auto_join) === 1) {
+        // Open room: let the visitor straight in under a guest name. The client sends a
+        // random per-tab id so repeat connections from the same tab stay one guest.
+        const guestId = participantId && /^[A-Za-z0-9-]{16,64}$/.test(participantId) ? participantId : generateId();
+        this.admit(server, guestId, this.nextGuestName());
+      } else {
+        this.setSession(server, { isAdmin: false });
+        this.send(server, { type: 'JOIN_REQUIRED' });
       }
       
       this.cancelCleanup();
@@ -720,8 +805,8 @@ export class RoomDurableObject extends DurableObject {
       if (!roomRow || roomRow.status !== 'active') return new Response('Unauthorized', { status: 403 });
 
       // Check room lifetime cap (2 hours)
-      if (Date.now() - ((roomRow.created_at as number) || 0) >= MAX_ROOM_LIFETIME_MS) {
-        return new Response(JSON.stringify({ error: 'Room has expired (2-hour free-tier duration limit reached)' }), { 
+      if (Date.now() >= this.expiresAtOf(roomRow)) {
+        return new Response(JSON.stringify({ error: 'This room has expired' }), { 
           status: 410,
           headers: { 'Content-Type': 'application/json' }
         });
@@ -924,6 +1009,11 @@ export class RoomDurableObject extends DurableObject {
           const rawName = typeof event.payload?.displayName === 'string' ? event.payload.displayName.trim() : '';
           if (!rawName || rawName.length > 32) return; // Must be between 1 and 32 characters
           
+          if (Number(this.getRoomRow()?.auto_join) === 1) {
+            this.admit(ws, generateId(), rawName);
+            break;
+          }
+
           const requestId = generateId();
           this.ctx.storage.sql.exec('INSERT OR REPLACE INTO join_requests (id, display_name, created_at) VALUES (?, ?, ?)',
             requestId, rawName, Date.now());
@@ -939,26 +1029,7 @@ export class RoomDurableObject extends DurableObject {
           if (!session.isAdmin) return;
           const { participantId } = event.payload;
           if (typeof participantId !== 'string' || !participantId) return;
-          const req = this.ctx.storage.sql.exec('SELECT * FROM join_requests WHERE id = ?', participantId).toArray()[0];
-          if (req) {
-            this.ctx.storage.sql.exec('INSERT INTO participants (id, display_name, status, joined_at) VALUES (?, ?, ?, ?)',
-              req.id, req.display_name, 'online', Date.now());
-            this.ctx.storage.sql.exec('DELETE FROM join_requests WHERE id = ?', participantId);
-            
-            const participant = this.getParticipant(participantId as string)!;
-            
-            // Find the pending socket and approve
-            for (const socket of this.getAllWebSockets()) {
-              const sess = this.getSession(socket);
-              if (sess?.participantId === participantId) {
-                this.send(socket, { type: 'JOIN_APPROVED', payload: { sessionId: participantId as string, roomId: this.roomId, participant } });
-                this.sendRoomState(socket, false);
-                break;
-              }
-            }
-            this.broadcast({ type: 'PARTICIPANT_JOINED', payload: participant });
-            this.broadcastToAdmins({ type: 'JOIN_REQUEST_RESOLVED', payload: { participantId } });
-          }
+          this.approveRequest(participantId);
           break;
         }
 
@@ -1166,6 +1237,33 @@ export class RoomDurableObject extends DurableObject {
         }
 
 
+        case 'ROOM_SETTINGS_UPDATE': {
+          if (!session.isAdmin) return;
+          const row = this.getRoomRow();
+          if (!row || row.status !== 'active') return;
+          const { extended, autoJoin } = (event.payload || {}) as { extended?: unknown; autoJoin?: unknown };
+          if (typeof extended === 'boolean') {
+            const lifetime = extended ? EXTENDED_ROOM_LIFETIME_MS : MAX_ROOM_LIFETIME_MS;
+            if (!extended && Date.now() >= (Number(row.created_at) || 0) + MAX_ROOM_LIFETIME_MS) {
+              this.send(ws, { type: 'ERROR', payload: { message: 'This room is already older than 2 hours, so it can’t be shortened.' } });
+            } else {
+              this.ctx.storage.sql.exec('UPDATE room SET lifetime_ms = ?', lifetime);
+            }
+          }
+          if (typeof autoJoin === 'boolean') {
+            this.ctx.storage.sql.exec('UPDATE room SET auto_join = ?', autoJoin ? 1 : 0);
+            if (autoJoin) {
+              // Let everyone who is already waiting in.
+              for (const r of this.ctx.storage.sql.exec('SELECT id FROM join_requests').toArray()) {
+                this.approveRequest(r.id as string);
+              }
+            }
+          }
+          this.scheduleExpiry();
+          this.broadcast({ type: 'ROOM_UPDATED', payload: this.roomPayload(this.getRoomRow()!) });
+          break;
+        }
+
         case 'END_ROOM': {
           if (!session.isAdmin) return;
           this.broadcast({ type: 'ROOM_ENDED' });
@@ -1248,20 +1346,18 @@ export class RoomDurableObject extends DurableObject {
     }
 
     const now = Date.now();
-    const isMaxLifetimeReached = (now - ((roomRow.created_at as number) || now)) >= MAX_ROOM_LIFETIME_MS;
+    const isMaxLifetimeReached = now >= this.expiresAtOf(roomRow);
     const activeSockets = this.getAllWebSockets();
+    const isExtended = this.lifetimeOf(roomRow) > MAX_ROOM_LIFETIME_MS;
 
-    if (!isMaxLifetimeReached && activeSockets.length > 0) {
-      // Participants reconnected during grace period, cancel destruction
-      // Re-schedule alarm for max room lifetime
-      const remainingLifetime = Math.max(1000, ((roomRow.created_at as number) || now) + MAX_ROOM_LIFETIME_MS - now);
-      this.ctx.storage.setAlarm(now + remainingLifetime);
-      this.cleanupAlarmSet = false;
+    // Extended rooms survive everyone leaving; default rooms are cleaned up when empty.
+    if (!isMaxLifetimeReached && (activeSockets.length > 0 || isExtended)) {
+      this.scheduleExpiry();
       return;
     }
 
     if (isMaxLifetimeReached) {
-      console.log('[DO ALARM - 2-HOUR MAX LIFETIME REACHED - CLOSING ROOM]', this.roomId);
+      console.log('[DO ALARM - ROOM LIFETIME REACHED - CLOSING ROOM]', this.roomId);
       this.broadcast({ type: 'ROOM_ENDED' });
       this.closeAll();
     }
@@ -1359,15 +1455,17 @@ export class RoomDurableObject extends DurableObject {
 
   private scheduleCleanup() {
     if (this.cleanupAlarmSet) return;
+    const row = this.getRoomRow();
+    if (row && this.lifetimeOf(row) > MAX_ROOM_LIFETIME_MS) return; // kept until it expires
     const gracePeriod = parseInt(this.env.ROOM_CLEANUP_GRACE_SECONDS || '60', 10);
     this.ctx.storage.setAlarm(Date.now() + gracePeriod * 1000);
     this.cleanupAlarmSet = true;
   }
 
   private cancelCleanup() {
-    try {
-      this.ctx.storage.deleteAlarm();
-    } catch (e) {}
+    // Replace any pending idle-cleanup alarm with the room's expiry alarm
+    // (deleting it outright used to drop the lifetime limit too).
+    try { this.scheduleExpiry(); } catch (e) {}
     this.cleanupAlarmSet = false;
   }
 
@@ -1422,11 +1520,7 @@ export class RoomDurableObject extends DurableObject {
     const roomRow = this.ctx.storage.sql.exec('SELECT * FROM room LIMIT 1').toArray()[0];
     if (!roomRow) return;
     
-    const room: Room = {
-      id: roomRow.id as string,
-      status: roomRow.status as any,
-      createdAt: roomRow.created_at as number
-    };
+    const room: Room = this.roomPayload(roomRow);
 
     this.ensureHostParticipant();
     const hasAdmin = this.getAllWebSockets().some(s => this.getSession(s)?.isAdmin);
