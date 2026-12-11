@@ -144,7 +144,7 @@ export const MessageList = memo(function MessageList({
 
                           <div className="msg-actions" onClickCapture={e => {
                             // Ignore a tap that lands here while the toolbar is still appearing.
-                            if (Date.now() - activatedAt.current < 350) { e.preventDefault(); e.stopPropagation(); }
+                            if (Date.now() - activatedAt.current < 200) { e.preventDefault(); e.stopPropagation(); }
                           }}>
                             {me && <time className="px-1.5 text-[12px] text-[var(--faint)]" dateTime={new Date(item.ts).toISOString()}>{formatClock(item.ts)}</time>}
                             {pickerId === item.id ? (
