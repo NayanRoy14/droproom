@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
-  <!-- Dark squircle background -->
-  <rect width="32" height="32" rx="8" fill="#111210"/>
-  <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" stroke="#252623" stroke-width="1"/>
-  
-  <!-- 3D Room / XYZ axes -->
-  <path d="M8.5 13L16 17.2L23.5 13" stroke="#7a7c75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M16 17.2V25" stroke="#7a7c75" stroke-width="1.5" stroke-linecap="round"/>
-  <path d="M8.5 13V20.8L16 25L23.5 20.8V13" stroke="#ecece7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  
-  <!-- The Droplet entering the XYZ room -->
-  <path d="M16 4C16 4 12.2 8.2 12.2 10.6C12.2 12.7 13.9 14.4 16 14.4C18.1 14.4 19.8 12.7 19.8 10.6C19.8 8.2 16 4 16 4Z" fill="#8d9bff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#1b1725"/><g transform="translate(18 18) scale(0.64)" fill="#faf9f6"><path d="M40.3 95.35Q38.6 97.5 36.22 96.13L9.07 80.49Q3 77 3 70L3 37Q3 30 9.07 26.51L44.8 5.99Q50 3 55.19 6L84.94 23.2Q91 26.7 91 33.7L91 62Q91 66 87.54 64L80.46 59.9Q77 57.9 77 53.9L77 39.2Q77 34.2 72.67 31.69L67.19 28.51Q62 25.5 56.8 28.5L31.2 43.3Q26 46.3 26 52.3L26 78Q26 84 31.2 86.99L39.62 91.83Q42 93.2 40.3 95.35Z"/><path d="M44.9 84.25Q41 82 44.9 79.75L63.67 68.9Q68 66.4 72.33 68.9L91.1 79.75Q95 82 91.1 84.25L72.33 95.1Q68 97.6 63.67 95.1Z"/></g></svg>

@@ -24,7 +24,11 @@ const serif = Source_Serif_4({ subsets: ["latin"], weight: ["400"], variable: "-
 export const metadata: Metadata = {
   title: "DropXYZ — temporary rooms for files and chat",
   description: "Create a temporary room to pass files and messages between people and devices. Rooms close within two hours.",
-  icons: { icon: "/icon.svg", shortcut: "/icon.svg", apple: "/icon.svg" },
+  // Icons, the home-screen icon and the link-preview image come from the files in this folder
+  // (icon.svg, apple-icon.png, opengraph-image.png, manifest.ts).
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://dropxyz.vercel.app"),
+  openGraph: { title: "DropXYZ", description: "Share files. No sign-up. Rooms delete themselves after two hours.", siteName: "DropXYZ", type: "website" },
+  twitter: { card: "summary_large_image", title: "DropXYZ", description: "Share files. No sign-up. Rooms delete themselves after two hours." },
 };
 
 export const viewport: Viewport = {
