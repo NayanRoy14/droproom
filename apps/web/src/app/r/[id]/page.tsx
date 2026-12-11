@@ -23,6 +23,7 @@ import { FilesPane } from '@/components/room/FilesPane';
 import { ShareBar, HostSettings } from '@/components/room/ShareCard';
 import { PeopleList } from '@/components/room/PeopleList';
 import { upsertRecentRoom, removeRecentRoom } from '@/lib/recentRooms';
+import { copyToClipboard } from '@/lib/browser';
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(m => m.QRCodeModal), { ssr: false });
 
@@ -30,10 +31,12 @@ const ADMIN_KEYS = (id: string) => [`dropxyz_admin_${id}`, `droproom_admin_${id}
 
 function readAdminToken(id: string, raw: string) {
   if (typeof window === 'undefined') return undefined;
-  for (const key of [...ADMIN_KEYS(id), ...ADMIN_KEYS(raw)]) {
-    const v = localStorage.getItem(key);
-    if (v) return v;
-  }
+  try {
+    for (const key of [...ADMIN_KEYS(id), ...ADMIN_KEYS(raw)]) {
+      const v = localStorage.getItem(key);
+      if (v) return v;
+    }
+  } catch {}
   return undefined;
 }
 
@@ -209,8 +212,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   }, [pushToast, setView]);
 
   const copyText = useCallback(async (text: string) => {
-    try { await navigator.clipboard.writeText(text); pushToast('Copied to clipboard'); return true; }
-    catch { pushToast('Clipboard unavailable — select the text to copy it.', 'error'); return false; }
+    if (await copyToClipboard(text)) { pushToast('Copied to clipboard'); return true; }
+    pushToast('Clipboard unavailable — select the text to copy it.', 'error'); return false;
   }, [pushToast]);
 
   const handleDownload = useCallback(async (file: FileMetadata) => {

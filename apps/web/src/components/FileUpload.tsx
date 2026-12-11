@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { X, Check, AlertCircle } from 'lucide-react';
 import { API_URL } from '@/lib/config';
 import { formatBytes } from '@/lib/utils';
+import { uid } from '@/lib/browser';
 
 const MAX_FILE_SIZE = 1024 * 1024 * 1024; // 1 GB
 const MAX_ROOM_STORAGE = 2.5 * 1024 * 1024 * 1024; // 2.5 GB
@@ -92,7 +93,7 @@ export function FileUpload({
       }
 
       return {
-        id: crypto.randomUUID(),
+        id: uid(),
         file,
         name: displayName,
         size: file.size,

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { ClientEvent, ServerEvent, Room, Participant, ChatMessage, FileMetadata, JoinRequest, ChatReference, RoomSettings } from '@droproom/shared';
 
 import { API_URL } from '@/lib/config';
+import { uid } from './browser';
 
 export function useRoom(roomId: string, adminToken?: string, participantId?: string) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -60,7 +61,7 @@ export function useRoom(roomId: string, adminToken?: string, participantId?: str
     if (!pid && !adminToken && typeof window !== 'undefined') {
       const key = `dropxyz_guest_${cleanRoomId}`;
       pid = sessionStorage.getItem(key);
-      if (!pid) { pid = crypto.randomUUID(); sessionStorage.setItem(key, pid); }
+      if (!pid) { pid = uid(); sessionStorage.setItem(key, pid); }
     }
     if (pid) url.searchParams.set('participantId', pid);
     

@@ -8,10 +8,14 @@ export default {
     const url = new URL(request.url);
 
     const reqOrigin = request.headers.get('Origin') || '';
+    // Allowed: the site, Vercel previews, and local development - including a phone
+    // opening the dev server by its home-network address (192.168.x.x, 10.x, 172.16-31.x).
+    let originHost = '';
+    try { originHost = new URL(reqOrigin).hostname; } catch {}
+    const isPrivateNetwork = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(originHost);
     const isAllowed = !env.FRONTEND_URL ||
-      reqOrigin.includes('localhost') ||
-      reqOrigin.includes('127.0.0.1') ||
-      reqOrigin.endsWith('.vercel.app') ||
+      isPrivateNetwork ||
+      originHost.endsWith('.vercel.app') ||
       reqOrigin === env.FRONTEND_URL;
     const allowedOrigin = isAllowed && reqOrigin ? reqOrigin : (env.FRONTEND_URL || '*');
 

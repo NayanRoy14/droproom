@@ -12,10 +12,29 @@ export interface RecentRoom {
 const KEY = 'dropxyz_recent_rooms';
 const EVENT = 'dropxyz-recent-rooms';
 
+// Data saved by older versions (or edited by hand) can be in any shape: keep only
+// entries that look like a room, so a bad entry can never crash the page.
+function clean(x: unknown): RecentRoom | null {
+  if (!x || typeof x !== 'object') return null;
+  const r = x as Record<string, unknown>;
+  const id = typeof r.id === 'string' ? r.id.toLowerCase().trim() : '';
+  if (!/^[a-z0-9]{4}$/.test(id)) return null;
+  const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  return {
+    id,
+    isHost: r.isHost === true,
+    lastText: typeof r.lastText === 'string' ? r.lastText.slice(0, 120) : undefined,
+    lastAt: num(r.lastAt, 0),
+    expiresAt: num(r.expiresAt, 0),
+  };
+}
+
 function read(): RecentRoom[] {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) || '[]') as RecentRoom[];
-    return Array.isArray(list) ? list : [];
+    const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+    if (!Array.isArray(list)) return [];
+    const seen = new Set<string>();
+    return list.map(clean).filter((r): r is RecentRoom => !!r && !seen.has(r.id) && !!seen.add(r.id));
   } catch {
     return [];
   }

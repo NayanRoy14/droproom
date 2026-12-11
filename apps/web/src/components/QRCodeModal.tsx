@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Copy, Check, Share2 } from 'lucide-react';
 import { Modal } from './ui';
+import { copyToClipboard } from '@/lib/browser';
 
 interface QRCodeModalProps {
   roomId: string;
@@ -33,12 +34,11 @@ export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false }: QRCod
   }, [isOpen, roomUrl, svg]);
 
   async function copy(value: string, which: 'link' | 'code') {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyToClipboard(value)) {
       setCopyError('');
       setCopied(which);
       setTimeout(() => setCopied(null), 1800);
-    } catch {
+    } else {
       setCopyError('Clipboard unavailable — select the link and copy it manually.');
     }
   }
