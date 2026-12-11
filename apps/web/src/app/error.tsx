@@ -4,7 +4,18 @@ import { useEffect } from 'react';
 
 /** Shown instead of a blank "Application error" if anything crashes in the browser. */
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => {
+    console.error(error);
+    // Code from a newer deploy: reload once to get it (guarded against loops).
+    if (/ChunkLoadError|Loading chunk/.test(`${error?.name} ${error?.message}`)) {
+      try {
+        const last = Number(sessionStorage.getItem('dropxyz_stale_reload')) || 0;
+        if (Date.now() - last < 15000) return;
+        sessionStorage.setItem('dropxyz_stale_reload', String(Date.now()));
+      } catch {}
+      location.reload();
+    }
+  }, [error]);
 
   const resetAndReload = () => {
     // Clear only this site's saved lists (not admin tokens, so hosts keep their rooms).

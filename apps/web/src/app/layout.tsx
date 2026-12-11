@@ -44,11 +44,16 @@ export const viewport: Viewport = {
 // Applies the saved theme before first paint so the page never flashes.
 const themeScript = `try{var t=localStorage.getItem('droproom_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
 
+// A tab left open across a deploy asks for code files that no longer exist. Reload once
+// to pick up the new version instead of crashing (guarded so it can never loop).
+const staleBuildScript = `(function(){function r(m){if(!/ChunkLoadError|Loading chunk|Loading CSS chunk/.test(m||''))return;try{var k='dropxyz_stale_reload',l=+sessionStorage.getItem(k)||0;if(Date.now()-l<15000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.reload()}addEventListener('error',function(e){r((e.error&&(e.error.name+' '+e.error.message))||e.message)},true);addEventListener('unhandledrejection',function(e){var x=e.reason;r(x&&(x.name+' '+x.message))})})();`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: staleBuildScript }} />
       </head>
       <body>{children}</body>
     </html>
