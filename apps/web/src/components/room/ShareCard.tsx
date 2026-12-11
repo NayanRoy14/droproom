@@ -33,7 +33,7 @@ export function ShareBar({ roomId, onCopy, onQr }: {
       <button type="button" onClick={onQr} className="btn btn-secondary btn-sm h-9 w-9 px-0 shrink-0" aria-label="Show QR code" title="QR code"><QrCode size={16} /></button>
       {canShare && (
         <button type="button" onClick={() => navigator.share({ title: 'DropXYZ room', text: `Room code ${roomId.toUpperCase()}`, url: link }).catch(() => {})}
-          className="btn btn-secondary btn-sm h-9 w-9 px-0 shrink-0 max-[359px]:hidden" aria-label="Share" title="Share"><Share2 size={15} /></button>
+          className="btn btn-secondary btn-sm h-9 w-9 px-0 shrink-0 max-sm:hidden" aria-label="Share" title="Share"><Share2 size={15} /></button>
       )}
     </div>
   );
