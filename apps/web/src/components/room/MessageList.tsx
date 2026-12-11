@@ -40,6 +40,7 @@ export const MessageList = memo(function MessageList({
   const scroller = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const activatedAt = useRef(0);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [unseen, setUnseen] = useState(0);
@@ -105,6 +106,7 @@ export const MessageList = memo(function MessageList({
                       onClick={e => {
                         if (!window.matchMedia('(hover: none)').matches) return;
                         if ((e.target as HTMLElement).closest('button, a')) return;
+                        activatedAt.current = Date.now();
                         setActiveId(a => (a === item.id ? null : item.id));
                       }}
                     >
@@ -140,7 +142,10 @@ export const MessageList = memo(function MessageList({
                             </div>
                           )}
 
-                          <div className="msg-actions">
+                          <div className="msg-actions" onClickCapture={e => {
+                            // Ignore a tap that lands here while the toolbar is still appearing.
+                            if (Date.now() - activatedAt.current < 350) { e.preventDefault(); e.stopPropagation(); }
+                          }}>
                             {me && <time className="px-1.5 text-[12px] text-[var(--faint)]" dateTime={new Date(item.ts).toISOString()}>{formatClock(item.ts)}</time>}
                             {pickerId === item.id ? (
                               QUICK_EMOJIS.map(e => (

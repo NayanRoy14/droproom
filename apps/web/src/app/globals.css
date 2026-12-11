@@ -232,7 +232,12 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-sm);
     opacity: 0; visibility: hidden; transition: opacity .12s ease .2s, visibility 0s linear .32s;
   }
-  .msg:hover .msg-actions, .msg:focus-within .msg-actions, .msg.is-active .msg-actions { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .msg:focus-within .msg-actions, .msg.is-active .msg-actions { opacity: 1; visibility: visible; transition-delay: 0s; }
+  /* Only real mouse hover opens the toolbar; on touch a press would "hover" and the
+     toolbar would appear under the finger, turning the tap into a button press. */
+  @media (hover: hover) { .msg:hover .msg-actions { opacity: 1; visibility: visible; transition-delay: 0s; } }
+  /* On touch screens the toolbar sits fully above the message, never over it. */
+  @media (hover: none) { .msg-actions { top: auto; bottom: calc(100% + 2px); } }
   .msg { border-radius: 10px; margin-left: -8px; margin-right: -8px; padding: 2px 8px; }
   .quote { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 4px 10px; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: 13.5px; line-height: 1.4; }
   .quote:hover { border-left-color: var(--accent); color: var(--fg); }
