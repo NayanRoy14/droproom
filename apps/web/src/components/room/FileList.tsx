@@ -48,7 +48,7 @@ export const FileList = memo(function FileList({ files, sessionId, isAdmin, high
           <li key={file.id} id={`item-${file.id}`} className={`file-row ${highlightedId === file.id ? 'flash' : ''}`}>
             <FileKindIcon name={name} />
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-medium truncate" title={file.originalName}>{name}</p>
+              <p className="selectable text-[14px] font-medium truncate" title={file.originalName}>{name}</p>
               <p className="text-[12.5px] text-[var(--muted)] truncate"><span className="mono">{formatBytes(file.size, 1)}</span> · {file.uploaderName}{file.createdAt ? ` · ${timeAgo(file.createdAt)}` : ''}</p>
             </div>
             {canDelete && (confirm === file.id

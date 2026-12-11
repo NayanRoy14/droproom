@@ -308,7 +308,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
   if (status === 'ended' && !room) {
     return (
       <StatusScreen icon={<DoorClosed size={22} />} title="Room not found" actions={home}>
-        Check the code <span className="mono uppercase text-[var(--fg)]">{normalizedId}</span> — or the room may have already closed.
+        Check the code <span className="selectable mono uppercase text-[var(--fg)]">{normalizedId}</span> — or the room may have already closed.
       </StatusScreen>
     );
   }

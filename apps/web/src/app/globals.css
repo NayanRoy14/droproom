@@ -202,6 +202,14 @@
   .chat-panel .chat-scroll { margin-left: 0; margin-right: 0; }
 
   /* Touch screens: thumb-sized targets without changing the desktop look. */
+  /* Protect the interface from casual copying; shared content stays selectable
+     (matches components/ContentGuard.tsx). */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, [contenteditable="true"], .selectable, .msg-text {
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+  }
+  svg, img { -webkit-user-drag: none; }
+
   .touch-only { display: none; }
   @media (pointer: coarse) {
     .touch-only { display: inline; }

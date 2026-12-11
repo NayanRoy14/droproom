@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Source_Serif_4 } from "next/font/google";
 import "./globals.css";
+import { ContentGuard } from '@/components/ContentGuard';
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -55,7 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: staleBuildScript }} />
       </head>
-      <body>{children}</body>
+      <body><ContentGuard />{children}</body>
     </html>
   );
 }
