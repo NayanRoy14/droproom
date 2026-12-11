@@ -8,11 +8,12 @@ import { copyToClipboard } from '@/lib/browser';
 interface QRCodeModalProps {
   roomId: string;
   isOpen: boolean;
+  isHost?: boolean;
   onClose: () => void;
   autoJoin?: boolean;
 }
 
-export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false }: QRCodeModalProps) {
+export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false, isHost = true }: QRCodeModalProps) {
   const [svg, setSvg] = useState('');
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const [copyError, setCopyError] = useState('');
@@ -57,7 +58,7 @@ export function QRCodeModal({ roomId, isOpen, onClose, autoJoin = false }: QRCod
         </div>
         <p className="mt-3 text-[13px] text-[var(--muted)]">
           Scan with a phone camera to open the room.{' '}
-          {autoJoin ? <span className="text-[var(--success)]">Anyone with the link joins instantly.</span> : 'You’ll approve each person.'}
+          {autoJoin ? <span className="text-[var(--success)]">Anyone with the link joins instantly.</span> : (isHost ? 'You’ll approve each person.' : 'The host approves each person.')}
         </p>
 
         <div className="mt-5 text-left">

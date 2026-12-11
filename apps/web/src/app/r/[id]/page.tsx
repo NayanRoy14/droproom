@@ -451,7 +451,8 @@ export default function RoomPage({ params }: { params: { id: string } }) {
           Service storage is filling up ({formatBytes(storageStats.totalTrackedBytes, 1)} of 8 GB used).
         </div>
       )}
-      {pendingReq && (
+      {/* On desktop the People card already shows requests with Admit/Decline. */}
+      {pendingReq && !isWide && (
         <div role="alertdialog" aria-labelledby="join-req-title" className="shrink-0 border-b border-[var(--line)] bg-[var(--accent-soft)] animate-rise">
          <div className="room-col flex items-center gap-3 py-2">
           <p id="join-req-title" className="min-w-0 flex-1 text-[14px] truncate">
@@ -517,7 +518,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
         </div>
       </Modal>
 
-      {showInvite && <QRCodeModal roomId={normalizedId} isOpen={showInvite} onClose={closeInvite} autoJoin={Boolean(room.autoJoin)} />}
+      {showInvite && <QRCodeModal roomId={normalizedId} isOpen={showInvite} onClose={closeInvite} autoJoin={Boolean(room.autoJoin)} isHost={isAdmin} />}
 
 
       {windowDragOver && (
