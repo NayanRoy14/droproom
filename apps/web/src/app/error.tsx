@@ -27,6 +27,8 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         if (key.startsWith('dropxyz_removed_')) sessionStorage.removeItem(key);
       }
     } catch {}
+    // A full reload is intended here: it resets everything after a crash.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     location.href = '/';
   };
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X, AlertCircle, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
 import { DropLogo } from './DropLogo';
 
 /** Accessible dialog: Escape and backdrop click close it, focus moves inside. */
@@ -88,10 +89,10 @@ export function StatusScreen({ icon, title, children, actions, eyebrow }: {
 }) {
   return (
     <main className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10">
-      <a href="/" className="home-link flex items-center gap-2 mb-8 text-[var(--fg)] font-semibold tracking-tight hover:opacity-80 transition-opacity">
+      <Link href="/" className="home-link flex items-center gap-2 mb-8 text-[var(--fg)] font-semibold tracking-tight hover:opacity-80 transition-opacity">
         <DropLogo size={20} />
         DropXYZ
-      </a>
+      </Link>
       <div className="w-full max-w-[380px] text-center animate-rise">
         {icon && <div className="mx-auto mb-4 w-12 h-12 rounded-2xl grid place-items-center bg-[var(--surface)] text-[var(--fg)]">{icon}</div>}
         {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}

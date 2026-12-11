@@ -6,7 +6,7 @@ import { CHAT_MESSAGE_LIMIT, type ChatReference } from '@droproom/shared';
 
 interface ComposerProps {
   draft: MutableRefObject<string>;
-  chatInputRef: RefObject<HTMLTextAreaElement>;
+  chatInputRef: RefObject<HTMLTextAreaElement | null>;
   replyingTo: ChatReference | null;
   onCancelReply: () => void;
   onSend: (text: string, reply?: ChatReference) => boolean;

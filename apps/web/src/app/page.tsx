@@ -133,7 +133,7 @@ export default function Home() {
         )}
       </main>
 
-      {nearby && <LocalRoomsModal isOpen={nearby} onClose={() => setNearby(false)} onJoinRoom={id => router.push(`/r/${id}`)} onCreateRoom={() => createRoom()} />}
+      {nearby && <LocalRoomsModal isOpen={nearby} onClose={() => setNearby(false)} onJoinRoom={(id: string) => router.push(`/r/${id}`)} onCreateRoom={() => createRoom()} />}
     </div>
   );
 }

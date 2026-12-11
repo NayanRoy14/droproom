@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, use } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   X, Check, Upload, WifiOff, Clock, Ban, DoorClosed, LogOut, FolderOpen, MessageSquare, Users,
@@ -73,7 +74,8 @@ function playChime() {
   } catch {}
 }
 
-export default function RoomPage({ params }: { params: { id: string } }) {
+export default function RoomPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const normalizedId = (params.id || '').toLowerCase().trim();
 
@@ -428,7 +430,7 @@ export default function RoomPage({ params }: { params: { id: string } }) {
     <div className="h-[100dvh] flex flex-col overflow-hidden">
       <header className="shrink-0 border-b border-[var(--line)]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
        <div className="room-col topbar gap-2 sm:gap-3">
-        <a href="/" className="home-link flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-lg:hidden">DropXYZ</span></a>
+        <Link href="/" className="home-link flex items-center gap-2 font-semibold shrink-0" aria-label="DropXYZ home"><DropLogo size={20} /><span className="max-lg:hidden">DropXYZ</span></Link>
         <span className="h-6 w-px bg-[var(--line)] max-sm:hidden" aria-hidden />
         <ShareBar roomId={normalizedId} onCopy={copyText} onQr={() => setShowInvite(true)} />
         <span className={`ml-auto h-9 shrink-0 inline-flex items-center gap-1.5 px-2 max-[359px]:px-0.5 rounded-lg text-[13px] whitespace-nowrap ${remaining < 10 * 60_000 ? 'text-[var(--warning)]' : 'text-[var(--muted)]'}`} title="Time until the room and its files are deleted">
