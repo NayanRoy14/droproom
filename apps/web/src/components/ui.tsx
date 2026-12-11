@@ -88,7 +88,7 @@ export function StatusScreen({ icon, title, children, actions, eyebrow }: {
 }) {
   return (
     <main className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10">
-      <a href="/" className="flex items-center gap-2 mb-8 text-[var(--fg)] font-semibold tracking-tight hover:opacity-80 transition-opacity">
+      <a href="/" className="home-link flex items-center gap-2 mb-8 text-[var(--fg)] font-semibold tracking-tight hover:opacity-80 transition-opacity">
         <DropLogo size={20} />
         DropXYZ
       </a>

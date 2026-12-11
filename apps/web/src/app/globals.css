@@ -22,6 +22,7 @@
   --accent-line: rgba(47, 106, 74, 0.32);
 
   --danger: #b42318;
+  --danger-fg: #ffffff;
   --danger-soft: rgba(180, 35, 24, 0.07);
   --danger-line: rgba(180, 35, 24, 0.25);
   --success: #13734b;
@@ -44,7 +45,7 @@
   --bg: #262624; --side: #1f1e1d; --panel: #30302e; --surface: #3a3936; --hover: #42413d;
   --fg: #f1efe9; --muted: #b3b0a8; --faint: #a19e96; --line: #3a3936; --line-strong: #4a4945;
   --accent: #86c9a0; --accent-fg: #10261a; --accent-soft: rgba(134, 201, 160, 0.12); --accent-line: rgba(134, 201, 160, 0.4);
-  --danger: #f2877d; --danger-soft: rgba(242, 135, 125, 0.1); --danger-line: rgba(242, 135, 125, 0.3);
+  --danger: #f2877d; --danger-fg: #2a0f0c; --danger-soft: rgba(242, 135, 125, 0.1); --danger-line: rgba(242, 135, 125, 0.3);
   --success: #6fd49a; --success-soft: rgba(111, 212, 154, 0.1); --warning: #f2a46f; --warning-soft: rgba(242, 164, 111, 0.12);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3); --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.5); --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.6);
 }
@@ -54,7 +55,7 @@
     --bg: #262624; --side: #1f1e1d; --panel: #30302e; --surface: #3a3936; --hover: #42413d;
     --fg: #f1efe9; --muted: #b3b0a8; --faint: #a19e96; --line: #3a3936; --line-strong: #4a4945;
     --accent: #86c9a0; --accent-fg: #10261a; --accent-soft: rgba(134, 201, 160, 0.12); --accent-line: rgba(134, 201, 160, 0.4);
-    --danger: #f2877d; --danger-soft: rgba(242, 135, 125, 0.1); --danger-line: rgba(242, 135, 125, 0.3);
+    --danger: #f2877d; --danger-fg: #2a0f0c; --danger-soft: rgba(242, 135, 125, 0.1); --danger-line: rgba(242, 135, 125, 0.3);
     --success: #6fd49a; --success-soft: rgba(111, 212, 154, 0.1); --warning: #f2a46f; --warning-soft: rgba(242, 164, 111, 0.12);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3); --shadow-md: 0 6px 18px -6px rgba(0, 0, 0, 0.5); --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.6);
   }
@@ -100,7 +101,7 @@
   .btn-secondary:hover:not(:disabled) { background: var(--surface); }
   .btn-ghost { background: transparent; color: var(--muted); }
   .btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
-  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger { background: var(--danger); color: var(--danger-fg); }
   .btn-danger:hover:not(:disabled) { opacity: .9; }
   .btn-danger-ghost { background: transparent; color: var(--danger); }
   .btn-danger-ghost:hover:not(:disabled) { background: var(--danger-soft); }
@@ -201,11 +202,17 @@
   .chat-panel .chat-scroll { margin-left: 0; margin-right: 0; }
 
   /* Touch screens: thumb-sized targets without changing the desktop look. */
+  .touch-only { display: none; }
   @media (pointer: coarse) {
+    .touch-only { display: inline; }
     .icon-btn { width: 40px; height: 40px; }
     .icon-btn-sm { width: 38px; height: 38px; border-radius: 9px; }
     .composer .send-btn { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
     .tab { min-height: 40px; }
+    .btn-sm { min-height: 38px; }
+    .reaction { height: 32px; padding: 0 10px; }
+    .home-link { padding: 8px; margin: -8px; }
+    .touch-hide { display: none; }
     [role=alertdialog] .btn { min-height: 38px; }
     .switch::before { content: ""; position: absolute; inset: -12px -8px; }
     .dropzone button { padding-top: 10px; padding-bottom: 10px; margin-top: -10px; margin-bottom: -10px; }

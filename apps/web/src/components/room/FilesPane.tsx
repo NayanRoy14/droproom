@@ -29,14 +29,15 @@ export function FilesPane({ hasFiles, disabled, onFiles, children, footer }: {
 
       {!disabled && (
         <div
-          className={`dropzone ${hasFiles ? '' : 'is-empty'} ${over ? 'is-over' : ''}`}
+          className={`dropzone cursor-pointer ${hasFiles ? '' : 'is-empty'} ${over ? 'is-over' : ''}`}
+          onClick={e => { if (!(e.target as HTMLElement).closest('button')) fileInput.current?.click(); }}
           onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(true); }}
           onDragLeave={() => setOver(false)}
           onDrop={async e => { e.preventDefault(); e.stopPropagation(); setOver(false); const f = await filesFromDataTransfer(e.dataTransfer); if (f.length) onFiles(f); }}
         >
           <span className={`grid place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] shrink-0 ${hasFiles ? 'w-9 h-9' : 'w-12 h-12'}`}><Upload size={hasFiles ? 17 : 21} /></span>
           <div className={hasFiles ? 'flex-1 min-w-0' : ''}>
-            <p className={hasFiles ? 'text-[14.5px]' : 'serif text-[24px]'}>{hasFiles ? 'Add more files' : 'Drop files here'}</p>
+            <p className={hasFiles ? 'text-[14.5px]' : 'serif text-[24px]'}>{hasFiles ? 'Add more files' : <><span className="touch-hide">Drop files here</span><span className="touch-only">Add files</span></>}</p>
             <p className="text-[13.5px] text-[var(--muted)]">
               <span className="max-sm:hidden">or </span>
               <button type="button" className="text-[var(--accent)] font-medium hover:underline underline-offset-2" onClick={() => fileInput.current?.click()}>choose files</button>
